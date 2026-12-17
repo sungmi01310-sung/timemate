@@ -55,11 +55,9 @@ export function TalentSearchPage() {
     setInput(query.q);
   }
 
-  const maxCoin = user ? wallet.available : undefined;
-  const result = useAsync(
-    () => searchTalents(query, { interests: user?.interests, maxCoin, pageSize: PAGE_SIZE }),
-    [queryString, user?.interests, maxCoin],
-  );
+  // 로그인 + 서버 지갑을 받은 뒤에만 "내 코인 이내" 필터 사용 가능
+  const maxCoin = user && wallet.ready ? wallet.available : undefined;
+  const result = useAsync(() => searchTalents(query, { pageSize: PAGE_SIZE, maxCoin }), [queryString, query.affordable ? maxCoin : null]);
   const { data: regions } = useAsync(getTalentRegions, []);
   const { data: keywords } = useAsync(getPopularKeywords, []);
 
@@ -192,6 +190,10 @@ export function TalentSearchPage() {
               />
             </div>
           </div>
+
+          {query.sort === "rating" && (
+            <p className="mb-3 rounded-md bg-info-soft px-3 py-2 text-caption text-info">아직 후기·평점 데이터가 없어 평점순 대신 최신순으로 보여드려요.</p>
+          )}
 
           {/* ── 적용 중인 조건 ── */}
           <ActiveFilters query={query} providerName={providerName} onChange={update} />

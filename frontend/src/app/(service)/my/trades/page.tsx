@@ -1,7 +1,8 @@
-import { ComingSoon } from "@/components/layout/ComingSoon";
+import type { Metadata } from "next";
+import { BookingManager } from "@/components/bookings/BookingManager";
 
-export const metadata = { title: "거래 내역" };
+export const metadata: Metadata = { title: "신청 관리" };
 
 export default function Page() {
-  return <ComingSoon contained={false} title="거래 내역" step={10} />;
+  return <BookingManager />;
 }

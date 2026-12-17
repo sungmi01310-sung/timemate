@@ -1,7 +1,8 @@
-import { ComingSoon } from "@/components/layout/ComingSoon";
+import type { Metadata } from "next";
+import { CoinDashboard } from "@/components/coin/CoinDashboard";
 
-export const metadata = { title: "Time Coin" };
+export const metadata: Metadata = { title: "Time Coin" };
 
 export default function Page() {
-  return <ComingSoon contained={false} title="Time Coin" step={8} />;
+  return <CoinDashboard />;
 }

@@ -73,7 +73,13 @@ export function MobileMenu({
               <div className="min-w-0 flex-1">
                 <strong className="block truncate">{user.nickname}</strong>
                 <span className="text-body-sm text-white/60">
-                  보유 <b className="text-point">{wallet.balance} TC</b> · 사용 가능 {wallet.available} TC
+                  {wallet.ready ? (
+                    <>
+                      보유 <b className="text-point">{wallet.balance} TC</b> · 사용 가능 {wallet.available} TC
+                    </>
+                  ) : (
+                    wallet.error ? "지갑 정보를 불러오지 못했어요" : "지갑 불러오는 중…"
+                  )}
                 </span>
               </div>
             </div>

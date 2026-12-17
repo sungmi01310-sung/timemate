@@ -46,7 +46,7 @@ import {
 } from "@/components/domain";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useAuthStore } from "@/store/authStore";
-import { useWallet, useWalletStore } from "@/store/walletStore";
+import { useWallet } from "@/store/walletStore";
 import { useNotificationStore } from "@/store/notificationStore";
 import { toast } from "@/store/toastStore";
 import { getHealth } from "@/lib/api/health";
@@ -169,12 +169,8 @@ export function DesignSystemShowcase() {
   const [loadingBtn, setLoadingBtn] = useState(false);
   const [skeleton, setSkeleton] = useState(true);
 
-  /* 코인 원장 데모 [MOCK] */
+  /* 코인 — 실제 지갑 API */
   const wallet = useWallet(user?.id);
-  const ledger = useWalletStore();
-  const [seq, setSeq] = useState(1);
-  const tradeId = `tr_demo_${seq}`;
-  const tradeState = ledger.settledTradeIds.includes(tradeId) ? "정산 완료" : ledger.locks[tradeId] ? "코인 잠금 중" : "확정 전";
 
   /* 알림 */
   const notifications = useNotificationStore((s) => s.items);
@@ -184,18 +180,6 @@ export function DesignSystemShowcase() {
 
   /* API */
   const [health, setHealth] = useState("확인 전");
-
-  const runLedger = (action: "lock" | "settle" | "release") => {
-    if (!user) return;
-    const r =
-      action === "lock"
-        ? ledger.lock({ tradeId, userId: user.id, amount: 1 })
-        : action === "settle"
-          ? ledger.settle({ tradeId, providerId: "u_jiwoo" })
-          : ledger.release(tradeId);
-    if (r.ok) toast.success(action === "lock" ? "1 TC가 잠금 처리되었어요." : action === "settle" ? "정산이 완료되었어요." : "잠금이 해제되었어요.");
-    else toast.error(r.message);
-  };
 
   const checkHealth = async () => {
     setHealth("확인 중…");
@@ -706,60 +690,17 @@ export function DesignSystemShowcase() {
       </Section>
 
       {/* ── Coin ───────────────────────────────── */}
-      <Section id="coin" title="Time Coin" desc="CoinCard는 받은 값만 표시 · 아래 데모는 [MOCK] 임시 원장 (STEP 8에서 백엔드로 이전)">
+      <Section id="coin" title="Time Coin" desc="CoinCard는 받은 값만 표시 · 실제 지갑 API 연동 (STEP 8)">
         <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
           <CoinCard balance={wallet.balance} available={wallet.available} locked={wallet.locked} />
-          <Card className="flex flex-col gap-4">
-            <div>
-              <strong>데모 거래 #{seq}</strong>
-              <p className="text-body-sm text-fg-muted">
-                나({user?.nickname}) → 지우의편집실 · 1시간 = 1 TC · {tradeState}
-              </p>
-            </div>
-            <Row>
-              <Button size="sm" onClick={() => runLedger("lock")}>
-                1. 거래 확정 (LOCK)
-              </Button>
-              <Button size="sm" variant="accent" onClick={() => runLedger("settle")}>
-                2. 완료 → 정산
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => runLedger("release")}>
-                거래 취소
-              </Button>
-            </Row>
-            <Row>
-              <Button size="sm" variant="ghost" onClick={() => setSeq((n) => n + 1)}>
-                새 데모 거래
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  ledger.reset();
-                  setSeq(1);
-                  toast.info("코인 데이터를 초기 상태로 되돌렸어요.");
-                }}
-              >
-                초기화
-              </Button>
-            </Row>
-            <ul className="divide-y divide-divider border-y border-divider">
-              {ledger.txs
-                .filter((t) => t.userId === ME_ID)
-                .slice(0, 5)
-                .map((t) => {
-                  const plus = t.type === "earn" || t.type === "grant";
-                  return (
-                    <li key={t.id} className="flex justify-between gap-3 py-2.5 text-body-sm">
-                      <span>{t.memo}</span>
-                      <strong className={plus ? "text-success" : undefined}>
-                        {plus ? "+" : t.type === "spend" ? "-" : ""}
-                        {t.amount} TC{t.type === "lock" ? " (잠금)" : t.type === "unlock" ? " (해제)" : ""}
-                      </strong>
-                    </li>
-                  );
-                })}
-            </ul>
+          <Card className="flex flex-col gap-2 text-body-sm">
+            <strong>잔액은 서버 값만 표시</strong>
+            <p className="text-fg-muted">
+              위 카드는 로그인 회원의 실제 지갑(GET /api/wallet/me)이에요. 코인은 거래 확정(잠금)·취소(반환)·양측 완료(정산) 때 백엔드 트랜잭션에서만 바뀌고, 화면에서 바꾸는 버튼은 없어요.
+            </p>
+            <Button size="sm" variant="outline" href="/my/coin" className="self-start">
+              코인 내역 보기
+            </Button>
           </Card>
         </div>
       </Section>

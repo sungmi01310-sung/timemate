@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { ArrowLeft, ChevronRight, Clock, FileQuestion, MapPin, MessageSquareText, Monitor, Star } from "lucide-react";
-import { Badge, Button, EmptyState, ErrorState, LoadingRegion, Rating, Skeleton, SkeletonText } from "@/components/common";
-import { ProfileCard, ReviewCard, TalentCard, TalentImage } from "@/components/domain";
-import { getProviderTalents, getTalentDetail, getTalentReviews, type TalentDetailResponse } from "@/lib/api/talents";
+import { ArrowLeft, ChevronRight, Clock, EyeOff, FileQuestion, MapPin, MessageSquareText, Monitor, Pencil } from "lucide-react";
+import { Avatar, Badge, Button, EmptyState, ErrorState, LoadingRegion, Rating, Skeleton, SkeletonText } from "@/components/common";
+import { TalentCard, TalentImage } from "@/components/domain";
+import { getProviderTalents, getTalentDetail, type TalentDetailResponse } from "@/lib/api/talents";
+import { formatDateKey } from "@/lib/booking/policy";
 import { useAsync } from "@/lib/useAsync";
 import { TRADE_MODE_LABEL, categoryLabel } from "@/types";
 import { ApplyCard, MobileApplyBar } from "./ApplyCard";
@@ -93,12 +94,33 @@ function InfoList({ title, items }: { title: string; items: string[] }) {
 }
 
 function TalentDetailView({ talent }: { talent: TalentDetailResponse }) {
-  const reviews = useAsync(() => getTalentReviews(talent.id), [talent.id]);
   const others = useAsync(() => getProviderTalents(talent.provider.id, talent.id), [talent.provider.id, talent.id]);
   const ModeIcon = talent.mode === "offline" ? MapPin : Monitor;
 
   return (
     <>
+      {talent.isOwner && (
+        <div className={`mb-5 flex flex-wrap items-center gap-3 rounded-lg border p-4 ${talent.status === "ACTIVE" ? "border-divider bg-surface" : "border-warning bg-warning-soft"}`}>
+          <p className="mr-auto flex items-center gap-2 text-body-sm">
+            {talent.status === "ACTIVE" ? (
+              <>내가 등록한 재능이에요. 받은 신청은 <strong>신청 관리</strong>에서 확인할 수 있어요.</>
+            ) : (
+              <>
+                <EyeOff size={16} aria-hidden /> 비활성화된 재능이에요. 나에게만 보이고 새 신청을 받지 않아요.
+              </>
+            )}
+          </p>
+          <Button href="/my/trades?box=received" variant="outline" size="sm">
+            신청 관리
+          </Button>
+          {talent.status === "ACTIVE" && (
+            <Button href={`/talents/${talent.id}/edit`} size="sm" leftIcon={<Pencil size={15} />}>
+              재능 수정
+            </Button>
+          )}
+        </div>
+      )}
+
       {/* ── 상단: 카테고리 · 제목 · 제공자 · 평점 · 진행 방식 ── */}
       <header className="mb-6">
         <div className="flex flex-wrap gap-1.5">
@@ -120,7 +142,7 @@ function TalentDetailView({ talent }: { talent: TalentDetailResponse }) {
             <Rating value={talent.rating} count={talent.reviewCount} />
           </a>
           <span className="inline-flex items-center gap-1">
-            <Clock size={14} aria-hidden /> {talent.hours}시간 · {talent.hours} TC
+            <Clock size={14} aria-hidden /> {talent.hours}시간 · {talent.requiredTimeCoin} TC
           </span>
         </div>
       </header>
@@ -171,61 +193,36 @@ function TalentDetailView({ talent }: { talent: TalentDetailResponse }) {
               </div>
             </dl>
             <ScheduleTable schedule={talent.schedule} hours={talent.hours} />
-            <p className="mt-3 text-caption text-fg-muted">정확한 날짜와 시간은 신청 단계에서 선택하고, 제공자와 채팅으로 조율할 수 있어요.</p>
+            {talent.blockedDates.length > 0 && (
+              <p className="mt-3 text-body-sm text-fg-secondary">
+                <span className="font-semibold">예약 불가 날짜</span> · {talent.blockedDates.map((d) => formatDateKey(d)).join(", ")}
+              </p>
+            )}
+            <p className="mt-3 text-caption text-fg-muted">모든 시간은 한국 시간(KST) 기준이에요. 정확한 날짜와 시작 시간은 신청 단계에서 선택해요.</p>
           </Section>
 
           <Section id="provider" title="제공자 소개">
-            <ProfileCard
-              user={talent.provider}
-              stats={[
-                { label: "평점", value: talent.provider.rating.toFixed(1) },
-                { label: "받은 후기", value: `${talent.provider.reviewCount}개` },
-                { label: "완료 거래", value: `${talent.provider.completedTradeCount}건` },
-              ]}
-              actions={
+            <div className="flex flex-col gap-4 rounded-lg border border-divider bg-surface p-6">
+              <div className="flex items-center gap-3.5">
+                <Avatar name={talent.provider.nickname} src={talent.provider.avatarUrl} size={56} />
+                <div>
+                  <h3 className="text-h3">{talent.provider.nickname}</h3>
+                  <Rating value={0} count={0} />
+                </div>
+              </div>
+              <p className="whitespace-pre-line text-fg-secondary">{talent.provider.bio || "아직 자기소개를 작성하지 않았어요."}</p>
+              <div>
                 <Button href={`/talents?provider=${talent.provider.id}`} variant="outline" rightIcon={<ChevronRight size={16} />}>
                   {talent.provider.nickname}님의 재능 전체 보기
                 </Button>
-              }
-            />
+              </div>
+            </div>
           </Section>
 
           <Section id="reviews" title="후기">
-            <ReviewSummary rating={talent.rating} count={talent.reviewCount} />
-            {reviews.loading ? (
-              <LoadingRegion label="후기를 불러오는 중">
-                <div className="flex flex-col gap-3">
-                  {[0, 1].map((i) => (
-                    <div key={i} className="rounded-lg border border-divider bg-surface p-5">
-                      <div className="mb-3 flex items-center gap-2.5">
-                        <Skeleton circle className="size-9" />
-                        <Skeleton className="h-4 w-24" />
-                      </div>
-                      <SkeletonText lines={2} />
-                    </div>
-                  ))}
-                </div>
-              </LoadingRegion>
-            ) : reviews.error ? (
-              <ErrorState title="후기를 불러오지 못했어요" onRetry={reviews.reload} />
-            ) : !reviews.data?.length ? (
-              <p className="flex items-center justify-center gap-2 rounded-md bg-gray-100 px-4 py-8 text-body-sm text-fg-muted">
-                <MessageSquareText size={16} aria-hidden /> 아직 등록된 후기가 없어요.
-              </p>
-            ) : (
-              <>
-                <ul className="flex flex-col gap-3">
-                  {reviews.data.map((r) => (
-                    <li key={r.id}>
-                      <ReviewCard review={r} author={r.author} />
-                    </li>
-                  ))}
-                </ul>
-                {talent.reviewCount > reviews.data.length && (
-                  <p className="mt-3 text-center text-caption text-fg-muted">최근 후기 {reviews.data.length}개를 보여드리고 있어요.</p>
-                )}
-              </>
-            )}
+            <p className="flex items-center justify-center gap-2 rounded-md bg-gray-100 px-4 py-8 text-body-sm text-fg-muted">
+              <MessageSquareText size={16} aria-hidden /> 아직 후기가 없어요. 거래가 완료되면 후기를 남길 수 있어요.
+            </p>
           </Section>
 
           {others.data && others.data.length > 0 && (
@@ -249,23 +246,6 @@ function TalentDetailView({ talent }: { talent: TalentDetailResponse }) {
 
       <MobileApplyBar talent={talent} />
     </>
-  );
-}
-
-function ReviewSummary({ rating, count }: { rating: number; count: number }) {
-  const full = Math.round(rating);
-  return (
-    <div className="mb-4 flex items-center gap-4 rounded-lg bg-gray-100 p-5">
-      <p className="text-[40px] leading-none font-extrabold">{rating.toFixed(1)}</p>
-      <div>
-        <div className="flex gap-0.5" aria-label={`5점 만점에 ${rating.toFixed(1)}점`}>
-          {[1, 2, 3, 4, 5].map((i) => (
-            <Star key={i} size={18} className={i <= full ? "fill-[#ffb800] text-[#ffb800]" : "fill-gray-300 text-gray-300"} aria-hidden />
-          ))}
-        </div>
-        <p className="mt-1 text-body-sm text-fg-muted">후기 {count}개</p>
-      </div>
-    </div>
   );
 }
 

@@ -57,6 +57,8 @@ export interface Talent {
   imageUrl?: string;
   /** 1회 제공 시간(시간 단위). 필요 코인 = hours (1시간 = 1 Time Coin) */
   hours: number;
+  /** 서버가 계산한 필요 코인 (API 응답에만 있음) */
+  requiredTimeCoin?: number;
   mode: TradeMode;
   region?: string;
   availableTimes: string[]; // 예: "평일 저녁", "주말 오전"
@@ -117,27 +119,7 @@ export interface Trade {
 }
 
 /* ── Time Coin ──────────────────────────── */
-export interface Wallet {
-  userId: ID;
-  /** 총 보유 코인 (잠금 포함) */
-  balance: number;
-  /** 거래 확정으로 잠긴 코인 */
-  locked: number;
-}
-
-export type CoinTxType = "earn" | "spend" | "lock" | "unlock" | "grant";
-
-export interface CoinTx {
-  id: ID;
-  userId: ID;
-  type: CoinTxType;
-  amount: number;
-  tradeId?: ID;
-  memo: string;
-  /** 거래 후 총 보유 코인 */
-  balanceAfter: number;
-  createdAt: ISODateString;
-}
+/* 지갑·코인 내역 타입은 서버 응답 기준으로 @/lib/api/wallet 에 있다 (STEP 8). */
 
 /* ── 후기 ───────────────────────────────── */
 export interface Review {

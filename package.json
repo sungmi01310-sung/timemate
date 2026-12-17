@@ -4,6 +4,9 @@
   "description": "TimeMate — 시간으로 재능을 교환하는 플랫폼 (Next.js + NestJS)",
   "scripts": {
     "install:all": "npm install --prefix frontend && npm install --prefix backend",
+    "infra:up": "docker compose up -d",
+    "infra:ps": "docker compose ps",
+    "db:migrate": "npm run db:migrate --prefix backend",
     "dev:frontend": "npm run dev --prefix frontend",
     "dev:backend": "npm run start:dev --prefix backend",
     "build": "npm run build --prefix backend && npm run build --prefix frontend",

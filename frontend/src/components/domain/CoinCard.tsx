@@ -6,7 +6,7 @@ import { cx } from "@/lib/format";
 export interface CoinCardProps {
   /** 총 보유 코인 (잠금 포함) */
   balance: number;
-  /** 사용 가능 = balance - locked */
+  /** 사용 가능 코인 (서버 값) */
   available: number;
   /** 거래 확정으로 잠긴 코인 */
   locked: number;
@@ -47,7 +47,7 @@ export function CoinCard({ balance, available, locked, historyHref = "/my/coin",
             {balance.toLocaleString("ko-KR")}
             <span className="ml-1.5 text-[18px] font-bold text-white">TC</span>
           </p>
-          <p className="mt-1.5 text-body-sm text-white/60">= {balance}시간의 재능을 이용할 수 있어요</p>
+          <p className="mt-1.5 text-body-sm text-white/60">지금 {available}시간의 재능을 이용할 수 있어요</p>
         </>
       )}
 

@@ -31,6 +31,7 @@ const iconBtn =
 function HeaderInner({ pathname }: { pathname: string | null }) {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
+  const status = useAuthStore((s) => s.status);
   const logout = useAuthStore((s) => s.logout);
   const wallet = useWallet(user?.id);
   const unread = useUnreadCount();
@@ -43,10 +44,14 @@ function HeaderInner({ pathname }: { pathname: string | null }) {
     setMobileOpen(false);
   }
 
-  const handleLogout = () => {
-    logout();
-    toast.info("로그아웃되었습니다.");
-    router.push("/login");
+  const handleLogout = async () => {
+    try {
+      await logout(); // POST /auth/logout → Redis 세션 삭제 + 쿠키 제거
+      toast.info("로그아웃되었습니다.");
+    } catch {
+      toast.info("로그아웃되었습니다. (서버 응답 없음 — 이 기기의 로그인 정보만 정리했어요)");
+    }
+    router.push("/");
   };
 
   return (
@@ -77,14 +82,21 @@ function HeaderInner({ pathname }: { pathname: string | null }) {
         <div className="ml-auto flex items-center gap-1.5">
           {user ? (
             <>
+              {/* 서버 지갑(GET /wallet/me) 값만 표시. 불러오기 전·실패 시 숫자를 지어내지 않는다 */}
               <Link
                 href="/my/coin"
-                aria-label={`보유 코인 ${wallet.balance} TC`}
+                aria-label={wallet.ready ? `보유 코인 ${wallet.balance} TC (사용 가능 ${wallet.available} TC)` : "Time Coin 지갑"}
                 className="mr-1 inline-flex h-9 items-center gap-1.5 rounded-full bg-white/10 px-3 font-bold text-point transition-colors hover:bg-white/15"
               >
                 <Coins size={16} aria-hidden />
-                {wallet.balance}
-                <span className="text-caption text-white">TC</span>
+                {wallet.ready ? (
+                  <>
+                    {wallet.balance}
+                    <span className="text-caption text-white">TC</span>
+                  </>
+                ) : (
+                  <span className="text-caption font-semibold text-white/80">{wallet.error ? "–" : "…"}</span>
+                )}
               </Link>
 
               <Link href="/notifications" aria-label={`알림, 읽지 않음 ${unread}개`} className={iconBtn}>
@@ -112,11 +124,13 @@ function HeaderInner({ pathname }: { pathname: string | null }) {
                     { label: "대시보드", href: "/my/dashboard", icon: <LayoutDashboard size={16} /> },
                     { label: "설정", href: "/my/settings", icon: <Settings size={16} /> },
                     { type: "divider" },
-                    { label: "로그아웃", onSelect: handleLogout, icon: <LogOut size={16} /> },
+                    { label: "로그아웃", onSelect: () => void handleLogout(), icon: <LogOut size={16} /> },
                   ]}
                 />
               </div>
             </>
+          ) : status === "loading" ? (
+            <span className="hidden h-9 w-36 animate-pulse rounded-full bg-white/10 md:block" aria-hidden />
           ) : (
             <div className="hidden items-center gap-1.5 md:flex">
               <Link href="/login" className="rounded-sm px-3 py-2 text-body-sm font-semibold text-white/75 hover:text-white">
@@ -140,7 +154,7 @@ function HeaderInner({ pathname }: { pathname: string | null }) {
         </div>
       </div>
 
-      <MobileMenu open={mobileOpen} onClose={() => setMobileOpen(false)} pathname={pathname} onLogout={handleLogout} />
+      <MobileMenu open={mobileOpen} onClose={() => setMobileOpen(false)} pathname={pathname} onLogout={() => void handleLogout()} />
     </header>
   );
 }

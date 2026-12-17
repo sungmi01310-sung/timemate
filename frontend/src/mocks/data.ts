@@ -6,13 +6,11 @@
 import type {
   AppNotification,
   ChatMessage,
-  CoinTx,
   Post,
   Review,
   Talent,
   Trade,
   User,
-  Wallet,
 } from "@/types";
 
 export const ME_ID = "u_me";
@@ -377,49 +375,6 @@ export const mockChatRooms: MockChatRoom[] = [
     unread: 1,
   },
 ];
-
-export const mockWallets: Wallet[] = [
-  { userId: ME_ID, balance: 8, locked: 2 },
-  { userId: "u_jiwoo", balance: 14, locked: 0 },
-  { userId: "u_minho", balance: 6, locked: 0 },
-  { userId: "u_sora", balance: 21, locked: 0 },
-  { userId: "u_hyun", balance: 3, locked: 0 },
-];
-
-export const mockCoinTxs: CoinTx[] = [
-  {
-    id: "tx_seed_3",
-    userId: ME_ID,
-    type: "lock",
-    amount: 2,
-    tradeId: "tr_seed_1",
-    memo: "거래 확정 · 코인 잠금",
-    balanceAfter: 8,
-    createdAt: "2026-11-11T10:00:00.000Z",
-  },
-  {
-    id: "tx_seed_2",
-    userId: ME_ID,
-    type: "earn",
-    amount: 1,
-    tradeId: "tr_seed_0",
-    memo: "재능 제공 완료 · 코인 적립",
-    balanceAfter: 8,
-    createdAt: "2026-11-05T12:00:00.000Z",
-  },
-  {
-    id: "tx_seed_1",
-    userId: ME_ID,
-    type: "grant",
-    amount: 7,
-    memo: "기존 거래 이월",
-    balanceAfter: 7,
-    createdAt: "2026-10-01T09:00:00.000Z",
-  },
-];
-
-/** 이미 LOCK 되어 있는 거래 (mockWallets 의 locked 와 일치해야 함) */
-export const mockLocks = { tr_seed_1: { userId: ME_ID, amount: 2 } };
 
 export const mockReviews: Review[] = [
   {

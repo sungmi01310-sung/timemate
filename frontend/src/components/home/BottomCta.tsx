@@ -24,7 +24,7 @@ export function BottomCta({
     </>
   ),
   description = "지금 가진 재능 하나로 첫 Time Coin을 모아보세요.",
-  primary = { label: "재능 등록하기", href: "/my/talents" },
+  primary = { label: "재능 등록하기", href: "/talents/new" },
   secondary = { label: "재능 찾아보기", href: "/talents" },
 }: BottomCtaProps) {
   return (

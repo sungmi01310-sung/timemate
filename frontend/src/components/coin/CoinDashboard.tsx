@@ -1,0 +1,125 @@
+"use client";
+
+import { useState } from "react";
+import { ChevronRight, Coins } from "lucide-react";
+import { Button, Card, EmptyState, ErrorState, LoadingRegion, Skeleton, Tabs } from "@/components/common";
+import { CoinCard } from "@/components/domain";
+import { walletApi, type StatisticsRange } from "@/lib/api/wallet";
+import { useAsync } from "@/lib/useAsync";
+import { useAuthStore } from "@/store/authStore";
+import { useWallet } from "@/store/walletStore";
+import { CoinFlowChart } from "./CoinFlowChart";
+import { LedgerRow } from "./LedgerRow";
+
+const RANGES: { value: StatisticsRange; label: string }[] = [
+  { value: "7d", label: "7일" },
+  { value: "30d", label: "30일" },
+  { value: "90d", label: "3개월" },
+];
+
+const hours = (min: number) => (min % 60 ? `${(min / 60).toFixed(1)}시간` : `${min / 60}시간`);
+
+/**
+ * /my/coin — 내 Time Coin
+ * 모든 숫자는 Wallet API 응답 그대로. 실패하면 0 대신 오류 상태를 보여준다.
+ */
+export function CoinDashboard() {
+  const user = useAuthStore((s) => s.user);
+  const wallet = useWallet(user?.id);
+  const [range, setRange] = useState<StatisticsRange>("30d");
+  const summary = useAsync(() => walletApi.summary(), [user?.id]);
+  const stats = useAsync(() => walletApi.statistics(range), [user?.id, range]);
+  const recent = useAsync(() => walletApi.history({ pageSize: 5 }), [user?.id, wallet.balance, wallet.locked]);
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div>
+        <h1 className="text-h1">Time Coin</h1>
+        <p className="mt-1 text-body-sm text-fg-muted">재능을 1시간 나누면 1 TC 가 쌓이고, 1 TC 로 다른 회원의 재능을 1시간 이용할 수 있어요.</p>
+      </div>
+
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        {wallet.error ? (
+          <Card>
+            <ErrorState title="지갑 정보를 불러오지 못했어요" onRetry={() => void wallet.refresh()} />
+          </Card>
+        ) : (
+          <CoinCard balance={wallet.balance} available={wallet.available} locked={wallet.locked} historyHref="/my/coin/history" loading={!wallet.ready} />
+        )}
+
+        <Card className="flex flex-col">
+          <h2 className="mb-3 text-h3">요약</h2>
+          {summary.loading ? (
+            <Skeleton className="h-36 w-full" />
+          ) : summary.error || !summary.data ? (
+            <ErrorState title="요약을 불러오지 못했어요" onRetry={summary.reload} />
+          ) : (
+            <dl className="grid flex-1 grid-cols-2 gap-2">
+              <Stat label={`${Number(summary.data.month.slice(5))}월 적립`} value={`+${summary.data.monthEarned} TC`} />
+              <Stat label={`${Number(summary.data.month.slice(5))}월 사용`} value={`${summary.data.monthSpent} TC`} />
+              <Stat label="누적 제공 시간" value={hours(summary.data.providedMinutes)} />
+              <Stat label="누적 이용 시간" value={hours(summary.data.usedMinutes)} />
+              <Stat label="진행 중인 거래" value={`${summary.data.activeTrades}건`} href="/my/trades" wide />
+            </dl>
+          )}
+        </Card>
+      </div>
+
+      <Card>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-h3">적립·사용 흐름</h2>
+          <Tabs ariaLabel="기간" value={range} onChange={setRange} items={RANGES} />
+        </div>
+        {stats.loading ? (
+          <LoadingRegion label="통계를 불러오는 중">
+            <Skeleton className="h-56 w-full" />
+          </LoadingRegion>
+        ) : stats.error || !stats.data ? (
+          <ErrorState title="통계를 불러오지 못했어요" onRetry={stats.reload} />
+        ) : (
+          <CoinFlowChart data={stats.data} />
+        )}
+      </Card>
+
+      <Card>
+        <div className="mb-1 flex items-center justify-between">
+          <h2 className="text-h3">최근 내역</h2>
+          <Button size="sm" variant="ghost" href="/my/coin/history">
+            전체 보기
+            <ChevronRight size={16} />
+          </Button>
+        </div>
+        {recent.loading ? (
+          <Skeleton className="h-40 w-full" />
+        ) : recent.error || !recent.data ? (
+          <ErrorState title="내역을 불러오지 못했어요" onRetry={recent.reload} />
+        ) : recent.data.items.length === 0 ? (
+          <EmptyState icon={<Coins size={24} />} title="아직 Time Coin 거래 내역이 없어요." action={<Button href="/talents">재능 찾아보기</Button>} />
+        ) : (
+          <ul className="divide-y divide-divider">
+            {recent.data.items.map((e) => (
+              <LedgerRow key={e.id} entry={e} />
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+function Stat({ label, value, href, wide }: { label: string; value: string; href?: string; wide?: boolean }) {
+  const body = (
+    <>
+      <dt className="text-caption text-fg-muted">{label}</dt>
+      <dd className="mt-0.5 text-[17px] font-bold">{value}</dd>
+    </>
+  );
+  const cls = `rounded-md bg-surface-muted px-3.5 py-3 ${wide ? "col-span-2" : ""}`;
+  return href ? (
+    <a href={href} className={`${cls} block transition-colors hover:bg-surface-hover`}>
+      {body}
+    </a>
+  ) : (
+    <div className={cls}>{body}</div>
+  );
+}

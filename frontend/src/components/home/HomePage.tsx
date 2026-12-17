@@ -19,15 +19,14 @@ type PopularFilter = "all" | CategoryId;
 /**
  * 메인 페이지.
  * 섹션 순서: 히어로 → Time Coin + 카테고리 → 추천 재능 → 인기 재능 → 이용 방법 → 최근 활동(회원) → 하단 CTA
- * 데이터는 lib/api/* 를 통해 조회한다 (현재 [MOCK]).
+ * 재능 데이터는 실제 API(lib/api/talents)로 조회한다.
  */
 export function HomePage() {
   const user = useAuthStore((s) => s.user);
   const [popularFilter, setPopularFilter] = useState<PopularFilter>("all");
 
-  // 회원: 관심 분야 기반 추천 / 비회원: 평점순 추천
-  const interests = user?.interests ?? [];
-  const recommended = useAsync(() => getRecommendedTalents({ interests, excludeUserId: user?.id }), [interests, user?.id]);
+  // 추천: 신청이 많은 재능 → 최신순 (내 재능 제외). 관심 분야·평점 기반 추천은 데이터가 쌓인 뒤 도입
+  const recommended = useAsync(() => getRecommendedTalents({ excludeUserId: user?.id }), [user?.id]);
   const popular = useAsync(
     () => getPopularTalents({ category: popularFilter === "all" ? undefined : popularFilter }),
     [popularFilter],

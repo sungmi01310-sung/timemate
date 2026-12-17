@@ -157,6 +157,15 @@ export function Chip({ selected, className, children, ...rest }: ComponentProps<
 
 /* ── Rating ────────────────────────────────────────────── */
 export function Rating({ value, count, size = 14 }: { value: number; count?: number; size?: number }) {
+  // 후기가 하나도 없으면 0.0 대신 "후기 없음" (실제 평점처럼 보이지 않도록)
+  if (count === 0) {
+    return (
+      <span className="inline-flex items-center gap-[3px] text-body-sm text-fg-muted">
+        <Star size={size} className="fill-gray-300 text-gray-300" aria-hidden />
+        후기 없음
+      </span>
+    );
+  }
   return (
     <span
       className="inline-flex items-center gap-[3px] text-body-sm font-semibold text-fg"

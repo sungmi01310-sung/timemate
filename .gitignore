@@ -8,3 +8,6 @@ next-env.d.ts
 .env.local
 .env.*.local
 .DS_Store
+
+# 업로드된 이미지 (로컬 저장소, 커밋하지 않음)
+backend/uploads/

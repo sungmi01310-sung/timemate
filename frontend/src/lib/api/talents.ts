@@ -1,34 +1,93 @@
 /**
- * 재능(Talent) API.
+ * 재능(Talent) API — NestJS TalentController 와 연동 (STEP 6)
  *
- *  [MOCK] 지금은 mocks/*.ts 를 사용한다.
- *  [API]  NestJS TalentController 구현 후 USE_MOCK=false 로 바꾸면 아래 apiFetch 경로를 호출한다.
- *         예정 라우트: GET /api/talents, /api/talents/:id, /api/talents/:id/reviews, /api/talents/regions
+ *   GET    /api/talents                 검색·목록
+ *   GET    /api/talents/regions         오프라인 지역 목록
+ *   GET    /api/talents/:id             상세 (비활성은 제공자 본인만)
+ *   GET    /api/talents/:id/availability 날짜별 예약 가능 시간
+ *   POST   /api/talents                 등록           PATCH  /api/talents/:id   수정
+ *   DELETE /api/talents/:id             비활성화       PUT/DELETE /api/talents/:id/image  대표 이미지
+ *   GET    /api/members/me/talents      내 재능
  *
- * 화면 컴포넌트는 mocks 를 직접 import 하지 말고 이 함수들만 호출한다.
+ * - 재능 데이터는 mock 을 쓰지 않는다. (실제 등록된 재능만 표시)
+ * - 서버 응답(숫자 id, durationMinutes, MeetingType)을 화면 타입(문자열 id, hours, mode)으로 변환한다.
+ * - 평점·후기·관심 수는 아직 API 가 없으므로 0 으로 두고, 화면은 "후기 없음"으로 표시한다. (후기 API 는 이후 단계)
+ * - [MOCK] 인기 검색 키워드, 관심(하트) 초기값만 mock 이다.
  */
-import { categoryLabel, type CategoryId, type Review, type Talent, type TalentDetail, type User } from "@/types";
-import { mockLikedTalentIds, mockPopularKeywords, mockReviews, mockTalents, mockUsers } from "@/mocks/data";
-import { mockCompletedTradeCounts, mockExtraReviews, mockTalentDetails } from "@/mocks/talentDetails";
-import { toQueryString, type TalentQuery, type TalentSort } from "@/lib/talentQuery";
-import { USE_MOCK, apiFetch, mockDelay } from "./client";
+import type { CategoryId, Talent, TalentDetail, TradeMode, User } from "@/types";
+import { mockPopularKeywords } from "@/mocks/data";
+import { toQueryString, type TalentQuery } from "@/lib/talentQuery";
+import { apiFetch, mockDelay, type ApiResponse } from "./client";
 
-/* ── 응답 타입 (프론트 표시용 = API 응답 형태) ─────────────── */
+/* ── 서버 응답 타입 (backend/src/domain/response/talent.response.ts) ── */
+
+export type MeetingType = "ONLINE" | "OFFLINE" | "BOTH";
+export type TalentStatus = "ACTIVE" | "INACTIVE";
+
+interface ApiProvider {
+  id: number;
+  nickname: string;
+  profileImageUrl: string | null;
+  introduction: string | null;
+}
+
+interface ApiTalentSummary {
+  id: number;
+  title: string;
+  category: CategoryId;
+  summary: string;
+  imageUrl: string | null;
+  durationMinutes: number;
+  requiredTimeCoin: number;
+  meetingType: MeetingType;
+  location: string | null;
+  status: TalentStatus;
+  bookingCount: number;
+  provider: ApiProvider;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface ApiTalentDetail extends ApiTalentSummary {
+  description: string;
+  offerings: string[];
+  targets: string[];
+  materials: string[];
+  process: string[];
+  notes: string[];
+  availability: { dayOfWeek: number; start: string; end: string }[];
+  blockedDates: string[];
+  isOwner: boolean;
+}
+
+interface ApiPage<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+/* ── 화면 타입 ─────────────────────────────────────────────── */
+
+export type TalentProvider = Pick<User, "id" | "nickname" | "avatarUrl" | "bio">;
 
 /** 목록·카드용: 재능 + 제공자 요약 */
 export type TalentWithProvider = Talent & {
-  provider: Pick<User, "id" | "nickname" | "avatarUrl">;
+  provider: TalentProvider;
+  requiredTimeCoin: number;
+  bookingCount: number;
+  status: TalentStatus;
 };
 
-/** 상세용 제공자 프로필 */
-export type ProviderProfile = Pick<User, "id" | "nickname" | "avatarUrl" | "bio" | "skills" | "interests" | "rating" | "reviewCount" | "region"> & {
-  completedTradeCount: number;
-};
-
-/** 상세용: 재능 상세 + 제공자 프로필 */
-export type TalentDetailResponse = TalentDetail & { provider: ProviderProfile };
-
-export type ReviewWithAuthor = Review & { author: Pick<User, "id" | "nickname" | "avatarUrl"> };
+/** 상세용 */
+export type TalentDetailResponse = TalentDetail &
+  TalentWithProvider & {
+    isOwner: boolean;
+    blockedDates: string[];
+    durationMinutes: number;
+    meetingType: MeetingType;
+  };
 
 export interface TalentSearchResult {
   items: TalentWithProvider[];
@@ -37,176 +96,210 @@ export interface TalentSearchResult {
   totalPages: number;
 }
 
-/* ── 정렬 기준 (실제 데이터 필드 기반) ─────────────────────── */
+/** 등록·수정 요청 본문 (backend CreateTalentDTO) */
+export interface TalentInput {
+  title: string;
+  category: CategoryId;
+  summary: string;
+  description: string;
+  offerings: string[];
+  targets: string[];
+  materials: string[];
+  process: string[];
+  notes: string[];
+  durationMinutes: number;
+  meetingType: MeetingType;
+  location?: string;
+  availability: { dayOfWeek: number; start: string; end: string }[];
+  blockedDates: string[];
+}
 
-/**
- * 후기 수를 반영한 평점 (베이지안 평균).
- * 후기가 적은 재능의 5.0 이 후기 많은 4.9 를 이기지 않도록 평균 4.5 · 가중치 5 로 보정한다.
- */
-const trustedRating = (t: Talent) => (t.rating * t.reviewCount + 4.5 * 5) / (t.reviewCount + 5);
-/** 인기 점수 = 관심(하트) 수 + 후기 수 × 3 (후기는 실제 거래 완료를 의미하므로 가중) */
-export const popularityScore = (t: Talent) => t.likeCount + t.reviewCount * 3;
+export interface TimeSlot {
+  startAt: string;
+  endAt: string;
+  time: string;
+  available: boolean;
+}
 
-function sortTalents(list: Talent[], sort: TalentSort, interests: CategoryId[] = []) {
-  const byInterest = (a: Talent, b: Talent) => Number(interests.includes(b.category)) - Number(interests.includes(a.category));
-  const compare: Record<TalentSort, (a: Talent, b: Talent) => number> = {
-    recommended: (a, b) => byInterest(a, b) || trustedRating(b) - trustedRating(a),
-    popular: (a, b) => popularityScore(b) - popularityScore(a),
-    rating: (a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount,
-    latest: (a, b) => b.createdAt.localeCompare(a.createdAt),
+export interface AvailabilityDay {
+  date: string;
+  dayOfWeek: number;
+  blocked: boolean;
+  slots: TimeSlot[];
+}
+
+export interface TalentAvailability {
+  talentId: number;
+  durationMinutes: number;
+  timezone: string;
+  from: string;
+  to: string;
+  bookableUntil: string;
+  days: AvailabilityDay[];
+}
+
+/* ── 변환 ──────────────────────────────────────────────────── */
+
+const MODE: Record<MeetingType, TradeMode> = { ONLINE: "online", OFFLINE: "offline", BOTH: "both" };
+
+export const toProvider = (p: ApiProvider): TalentProvider => ({
+  id: String(p.id),
+  nickname: p.nickname,
+  avatarUrl: p.profileImageUrl ?? undefined,
+  bio: p.introduction ?? "",
+});
+
+function toTalent(t: ApiTalentSummary): TalentWithProvider {
+  return {
+    id: String(t.id),
+    providerId: String(t.provider.id),
+    title: t.title,
+    summary: t.summary,
+    description: "",
+    category: t.category,
+    imageUrl: t.imageUrl ?? undefined,
+    hours: t.durationMinutes / 60,
+    requiredTimeCoin: t.requiredTimeCoin,
+    mode: MODE[t.meetingType],
+    region: t.location ?? undefined,
+    availableTimes: [],
+    rating: 0,
+    reviewCount: 0,
+    likeCount: 0,
+    isPublic: t.status === "ACTIVE",
+    createdAt: t.createdAt,
+    provider: toProvider(t.provider),
+    bookingCount: t.bookingCount,
+    status: t.status,
   };
-  return [...list].sort(compare[sort]);
 }
 
-/* ── mock 헬퍼 ─────────────────────────────────────────────── */
-
-const userOf = (id: string) => mockUsers.find((m) => m.id === id);
-const summaryOf = (id: string) => ({ id, nickname: userOf(id)?.nickname ?? "알 수 없음", avatarUrl: userOf(id)?.avatarUrl });
-const attachProvider = (t: Talent): TalentWithProvider => ({ ...t, provider: summaryOf(t.providerId) });
-const publicTalents = () => mockTalents.filter((t) => t.isPublic);
-
-/** 검색어를 공백으로 나눠 모든 단어가 제목·소개·설명·카테고리·제공자 닉네임/보유 재능 중 어딘가에 포함되면 일치 */
-function matchesKeyword(t: Talent, q: string) {
-  const tokens = q.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!tokens.length) return true;
-  const u = userOf(t.providerId);
-  const haystack = [t.title, t.summary, t.description, categoryLabel(t.category), u?.nickname, ...(u?.skills ?? [])].join(" ").toLowerCase();
-  return tokens.every((tk) => haystack.includes(tk));
+function toDetail(t: ApiTalentDetail): TalentDetailResponse {
+  return {
+    ...toTalent(t),
+    description: t.description,
+    images: t.imageUrl ? [t.imageUrl] : [],
+    offerings: t.offerings,
+    targets: t.targets,
+    materials: t.materials,
+    process: t.process,
+    notes: t.notes,
+    schedule: t.availability.map((a) => ({ day: a.dayOfWeek as 0 | 1 | 2 | 3 | 4 | 5 | 6, start: a.start, end: a.end })),
+    isOwner: t.isOwner,
+    blockedDates: t.blockedDates,
+    durationMinutes: t.durationMinutes,
+    meetingType: t.meetingType,
+  };
 }
+
+const get = async <T>(path: string) => (await apiFetch<ApiResponse<T>>(path)).data;
+const send = async <T>(method: string, path: string, body?: unknown) =>
+  (await apiFetch<ApiResponse<T>>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) })).data;
+
+const toPage = (p: ApiPage<ApiTalentSummary>): TalentSearchResult => ({
+  items: p.items.map(toTalent),
+  total: p.total,
+  page: p.page,
+  totalPages: p.totalPages,
+});
 
 /* ── 목록 / 검색 ───────────────────────────────────────────── */
 
 /**
- * 재능 검색 (검색어 + 카테고리 + 다중 필터 + 정렬 + 페이지네이션)
- * GET /api/talents?q=&category=&mode=&region=&hours=1,2&minRating=&provider=&sort=&page=&pageSize=
+ * 재능 검색. "내 코인 이내"는 서버 지갑에서 받은 사용 가능 코인을 maxCoin 으로 보낸다 (검색 조건일 뿐, 잔액 검증은 확정 때 서버가 다시 함).
+ * 서버가 지원하지 않는 최소 평점은 보내지 않는다.
+ * (평점 데이터가 없어 rating 정렬은 서버에서 최신순으로 대체)
  */
-export async function searchTalents(
-  query: TalentQuery,
-  ctx: { interests?: CategoryId[]; maxCoin?: number; pageSize?: number } = {},
-): Promise<TalentSearchResult> {
-  const pageSize = ctx.pageSize ?? 9;
-  if (!USE_MOCK) {
-    const extra = new URLSearchParams({ pageSize: String(pageSize), ...(ctx.maxCoin !== undefined && query.affordable ? { maxCoin: String(ctx.maxCoin) } : {}) });
-    return apiFetch<TalentSearchResult>(`/talents?${toQueryString(query)}&${extra}`);
-  }
-
-  const filtered = publicTalents().filter((t) => {
-    if (!matchesKeyword(t, query.q)) return false;
-    if (query.category && t.category !== query.category) return false;
-    // "온·오프라인(both)" 재능은 온라인·오프라인 필터 모두에 포함
-    if (query.mode && t.mode !== query.mode && t.mode !== "both") return false;
-    // 지역은 오프라인 진행이 가능한 재능에만 의미가 있다
-    if (query.region && (t.mode === "online" || t.region !== query.region)) return false;
-    if (query.hours.length && !query.hours.some((h) => (h === 3 ? t.hours >= 3 : t.hours === h))) return false;
-    if (query.affordable && ctx.maxCoin !== undefined && t.hours > ctx.maxCoin) return false;
-    if (query.minRating && t.rating < query.minRating) return false;
-    if (query.provider && t.providerId !== query.provider) return false;
-    return true;
-  });
-
-  const sorted = sortTalents(filtered, query.sort, ctx.interests);
-  const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
-  const page = Math.min(query.page, totalPages);
-  const items = sorted.slice((page - 1) * pageSize, page * pageSize).map(attachProvider);
-  return mockDelay({ items, total: sorted.length, page, totalPages }, 350);
+export async function searchTalents(query: TalentQuery, ctx: { pageSize?: number; maxCoin?: number } = {}): Promise<TalentSearchResult> {
+  const sp = new URLSearchParams(toQueryString({ ...query, affordable: false, minRating: null }));
+  sp.set("pageSize", String(ctx.pageSize ?? 9));
+  if (query.affordable && ctx.maxCoin !== undefined) sp.set("maxCoin", String(ctx.maxCoin));
+  return toPage(await get<ApiPage<ApiTalentSummary>>(`/talents?${sp}`));
 }
 
-/** 오프라인 진행 지역 목록 (필터 선택지) — GET /api/talents/regions */
 export async function getTalentRegions() {
-  if (!USE_MOCK) return apiFetch<string[]>(`/talents/regions`);
-  const regions = [...new Set(publicTalents().filter((t) => t.mode !== "online" && t.region).map((t) => t.region!))].sort();
-  return mockDelay(regions, 100);
+  return (await get<{ regions: string[] }>(`/talents/regions`)).regions;
 }
 
-/** 추천 재능 (메인) — 추천순 정렬과 동일 기준, 내 재능 제외. GET /api/talents/recommended?limit=4 */
-export async function getRecommendedTalents(params: { interests: CategoryId[]; excludeUserId?: string; limit?: number }) {
-  const { interests, excludeUserId, limit = 4 } = params;
-  if (!USE_MOCK) return apiFetch<TalentWithProvider[]>(`/talents/recommended?limit=${limit}`);
-  const list = sortTalents(publicTalents().filter((t) => t.providerId !== excludeUserId), "recommended", interests);
-  return mockDelay(list.slice(0, limit).map(attachProvider), 400);
+/** 추천 재능 (메인) — 신청 많은 순 → 최신순, 내 재능 제외 */
+export async function getRecommendedTalents(params: { excludeUserId?: string; limit?: number }) {
+  const { excludeUserId, limit = 4 } = params;
+  const page = await get<ApiPage<ApiTalentSummary>>(`/talents?sort=recommended&pageSize=${limit + 4}`);
+  return page.items
+    .map(toTalent)
+    .filter((t) => t.providerId !== excludeUserId)
+    .slice(0, limit);
 }
 
-/** 인기 재능 (메인) — GET /api/talents?sort=popular&category=&pageSize=4 */
+/** 인기 재능 (메인) */
 export async function getPopularTalents(params: { category?: CategoryId; limit?: number } = {}) {
   const { category, limit = 4 } = params;
-  if (!USE_MOCK) {
-    const q = new URLSearchParams({ sort: "popular", pageSize: String(limit), ...(category ? { category } : {}) });
-    return (await apiFetch<TalentSearchResult>(`/talents?${q}`)).items;
-  }
-  const list = sortTalents(publicTalents().filter((t) => !category || t.category === category), "popular");
-  return mockDelay(list.slice(0, limit).map(attachProvider), 400);
+  const q = new URLSearchParams({ sort: "popular", pageSize: String(limit), ...(category ? { category } : {}) });
+  return toPage(await get<ApiPage<ApiTalentSummary>>(`/talents?${q}`)).items;
 }
 
-/** 여러 id 의 재능 (관심 재능) — GET /api/talents?ids=a,b */
+/** 여러 id 의 재능 (관심 재능) — 숫자 id 만 서버에 요청 */
 export async function getTalentsByIds(ids: string[]) {
-  if (!USE_MOCK) return (await apiFetch<TalentSearchResult>(`/talents?ids=${ids.join(",")}`)).items;
-  return mockDelay(mockTalents.filter((t) => ids.includes(t.id)).map(attachProvider), 300);
+  const valid = ids.filter((id) => /^\d+$/.test(id)).slice(0, 24);
+  if (!valid.length) return [];
+  return toPage(await get<ApiPage<ApiTalentSummary>>(`/talents?ids=${valid.join(",")}&pageSize=24`)).items;
 }
 
-/** 제공자의 다른 재능 — GET /api/talents?provider=:id */
+/** 제공자의 다른 재능 */
 export async function getProviderTalents(providerId: string, excludeId?: string) {
-  if (!USE_MOCK) return (await apiFetch<TalentSearchResult>(`/talents?provider=${providerId}`)).items.filter((t) => t.id !== excludeId);
-  return mockDelay(publicTalents().filter((t) => t.providerId === providerId && t.id !== excludeId).map(attachProvider), 300);
+  const page = await get<ApiPage<ApiTalentSummary>>(`/talents?provider=${encodeURIComponent(providerId)}&sort=latest&pageSize=7`);
+  return page.items
+    .map(toTalent)
+    .filter((t) => t.id !== excludeId)
+    .slice(0, 6);
 }
 
 /* ── 상세 ──────────────────────────────────────────────────── */
 
-/**
- * 재능 상세. 없거나 비공개면 null (→ 화면에서 '존재하지 않는 재능' 처리)
- * GET /api/talents/:id  (404 → null)
- */
+/** 재능 상세. 없거나 비공개면 null */
 export async function getTalentDetail(id: string): Promise<TalentDetailResponse | null> {
-  if (!USE_MOCK) {
-    try {
-      return await apiFetch<TalentDetailResponse>(`/talents/${encodeURIComponent(id)}`);
-    } catch (e) {
-      if ((e as { status?: number }).status === 404) return null;
-      throw e;
-    }
+  if (!/^\d+$/.test(id)) return null;
+  try {
+    return toDetail(await get<ApiTalentDetail>(`/talents/${id}`));
+  } catch (e) {
+    if ((e as { status?: number }).status === 404) return null;
+    throw e;
   }
-  const t = publicTalents().find((x) => x.id === id);
-  if (!t) return mockDelay(null, 300);
-  const u = userOf(t.providerId);
-  const detail = mockTalentDetails[id] ?? { images: [], offerings: [], targets: [], materials: [], process: [], notes: [], schedule: [] };
-  return mockDelay(
-    {
-      ...t,
-      ...detail,
-      images: t.imageUrl ? [t.imageUrl, ...detail.images] : detail.images,
-      provider: {
-        id: t.providerId,
-        nickname: u?.nickname ?? "알 수 없음",
-        avatarUrl: u?.avatarUrl,
-        bio: u?.bio ?? "",
-        skills: u?.skills ?? [],
-        interests: u?.interests ?? [],
-        rating: u?.rating ?? 0,
-        reviewCount: u?.reviewCount ?? 0,
-        region: u?.region,
-        completedTradeCount: mockCompletedTradeCounts[t.providerId] ?? 0,
-      },
-    },
-    400,
-  );
 }
 
-/** 재능 후기 목록 (최신순) — GET /api/talents/:id/reviews */
-export async function getTalentReviews(id: string): Promise<ReviewWithAuthor[]> {
-  if (!USE_MOCK) return apiFetch<ReviewWithAuthor[]>(`/talents/${encodeURIComponent(id)}/reviews`);
-  const list = [...mockReviews, ...mockExtraReviews]
-    .filter((r) => r.talentId === id)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .map((r) => ({ ...r, author: summaryOf(r.authorId) }));
-  return mockDelay(list, 450);
+export function getTalentAvailability(id: string, range: { from?: string; to?: string } = {}) {
+  const sp = new URLSearchParams();
+  if (range.from) sp.set("from", range.from);
+  if (range.to) sp.set("to", range.to);
+  return get<TalentAvailability>(`/talents/${id}/availability${sp.size ? `?${sp}` : ""}`);
 }
 
-/* ── 기타 ──────────────────────────────────────────────────── */
+/* ── 등록 · 수정 (로그인 필요) ─────────────────────────────── */
 
-/** 인기 검색 키워드 — GET /api/search/keywords/popular */
+export const createTalent = async (input: TalentInput) => toDetail(await send<ApiTalentDetail>("POST", "/talents", input));
+
+export const updateTalent = async (id: string, input: Partial<TalentInput>) =>
+  toDetail(await send<ApiTalentDetail>("PATCH", `/talents/${id}`, input));
+
+export const deactivateTalent = (id: string) => send<undefined>("DELETE", `/talents/${id}`);
+
+/** 대표 이미지 업로드 — multipart/form-data, 필드명 image */
+export async function uploadTalentImage(id: string, file: File) {
+  const form = new FormData();
+  form.append("image", file);
+  return toDetail((await apiFetch<ApiResponse<ApiTalentDetail>>(`/talents/${id}/image`, { method: "PUT", body: form })).data);
+}
+
+export const removeTalentImage = async (id: string) => toDetail(await send<ApiTalentDetail>("DELETE", `/talents/${id}/image`));
+
+export const getMyTalents = async () => (await get<ApiTalentSummary[]>(`/members/me/talents`)).map(toTalent);
+
+/* ── [MOCK] ─────────────────────────────────────────────────── */
+
+/** [MOCK] 인기 검색 키워드 — 검색 로그 API 가 생기면 교체 */
 export async function getPopularKeywords() {
-  if (!USE_MOCK) return apiFetch<string[]>(`/search/keywords/popular`);
   return mockDelay(mockPopularKeywords, 150);
 }
 
-/** 관심 재능 초기값 (로그인 사용자) — GET /api/me/likes */
-export const INITIAL_LIKED_IDS = mockLikedTalentIds;
+/** [MOCK] 관심 재능 초기값 — 관심 API 가 없어 브라우저 메모리에만 저장 (mock 재능 id 는 더 이상 사용하지 않음) */
+export const INITIAL_LIKED_IDS: string[] = [];

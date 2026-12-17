@@ -8,7 +8,7 @@ import { useWallet } from "@/store/walletStore";
 
 /**
  * SECTION 03. 나의 Time Coin
- * - 회원: 닉네임 + CoinCard (표시만. 잔액 변경은 백엔드 정산에서만)
+ * - 회원: 닉네임 + CoinCard (GET /wallet/me 값 표시만. 잔액 변경은 백엔드 거래 처리에서만)
  * - 비회원: 시간 교환 방식 안내 카드
  */
 export function CoinSection() {
@@ -22,7 +22,16 @@ export function CoinSection() {
       <h2 id="coin-title" className="mb-4 text-h2">
         <span className="text-secondary">{user.nickname}</span>님의 Time Coin
       </h2>
-      <CoinCard balance={wallet.balance} available={wallet.available} locked={wallet.locked} />
+      {wallet.error ? (
+        <div className="flex flex-1 flex-col justify-center gap-2 rounded-xl bg-navy p-6 text-white">
+          <p className="text-h3">지갑 정보를 불러오지 못했어요</p>
+          <button type="button" className="self-start text-body-sm font-semibold text-point underline" onClick={() => void wallet.refresh()}>
+            다시 불러오기
+          </button>
+        </div>
+      ) : (
+        <CoinCard balance={wallet.balance} available={wallet.available} locked={wallet.locked} loading={!wallet.ready} />
+      )}
     </section>
   );
 }

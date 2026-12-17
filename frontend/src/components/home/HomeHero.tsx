@@ -74,7 +74,7 @@ export function HomeHero() {
               재능 찾기
             </Button>
             <Link
-              href="/my/talents"
+              href="/talents/new"
               className="inline-flex h-[54px] items-center justify-center gap-2 rounded-lg border border-white/20 px-6 text-body-lg font-semibold text-white transition-colors hover:border-white/40 hover:bg-white/10"
             >
               <Plus size={18} />

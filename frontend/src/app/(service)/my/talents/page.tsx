@@ -1,7 +1,8 @@
-import { ComingSoon } from "@/components/layout/ComingSoon";
+import type { Metadata } from "next";
+import { MyTalents } from "@/components/talents/MyTalents";
 
-export const metadata = { title: "내 재능" };
+export const metadata: Metadata = { title: "내 재능" };
 
 export default function Page() {
-  return <ComingSoon contained={false} title="내 재능" step={10} />;
+  return <MyTalents />;
 }

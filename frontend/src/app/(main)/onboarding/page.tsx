@@ -38,7 +38,7 @@ export default function AboutPage() {
           <BottomCta
             title="당신의 재능이 누군가의 시작이 됩니다."
             description="지금 TIMEMATE에서 서로의 시간을 연결해 보세요."
-            primary={{ label: "내 재능 등록하기", href: "/my/talents" }}
+            primary={{ label: "내 재능 등록하기", href: "/talents/new" }}
             secondary={{ label: "재능 찾아보기", href: "/talents" }}
           />
         </Reveal>

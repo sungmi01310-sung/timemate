@@ -1,0 +1,391 @@
+// TIMEMATE Prisma schema
+// - 학원(threetier) 구조를 따른다: Member(회원) + AuthAccount(로그인 수단/비밀번호), 컬럼명 memberXxx, 테이블명 tbl_xxx
+// - 비밀번호는 AuthAccount.memberPassword 에 bcrypt 해시로만 저장한다.
+// - 불필요한 개인정보(전화번호·나이·주소)는 수집하지 않는다.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum AuthProvider {
+  LOCAL
+  // 소셜 로그인은 추후 단계에서 추가 (GOOGLE, KAKAO, NAVER)
+}
+
+enum MemberRole {
+  USER
+  ADMIN
+}
+
+enum MemberStatus {
+  ACTIVE
+  SUSPENDED
+  WITHDRAWN
+}
+
+/// 재능 카테고리 — frontend/src/types CATEGORIES 와 동일
+enum TalentCategory {
+  dev
+  design
+  video
+  music
+  language
+  hobby
+  sports
+  etc
+}
+
+/// 관심 재능(INTEREST) / 내가 제공할 수 있는 재능(OFFER)
+enum MemberCategoryKind {
+  INTEREST
+  OFFER
+}
+
+model Member {
+  id                 Int          @id @default(autoincrement())
+  memberEmail        String       @unique @db.VarChar(191)
+  memberName         String       @db.VarChar(50)
+  memberNickname     String       @unique @db.VarChar(30)
+  memberProfile      String?      @db.VarChar(500)
+  memberIntroduction String?      @db.VarChar(500)
+  memberRole         MemberRole   @default(USER)
+  memberStatus       MemberStatus @default(ACTIVE)
+
+  // 약관 동의 (버전을 함께 저장해 약관 개정 시 재동의 여부를 판단)
+  termsVersion      String    @db.VarChar(20)
+  termsAgreedAt     DateTime
+  privacyAgreedAt   DateTime
+  marketingAgreed   Boolean   @default(false)
+  marketingAgreedAt DateTime?
+
+  // 온보딩
+  onboardingCompleted Boolean @default(false)
+  offerIntroduction   String? @db.VarChar(500)
+
+  memberCreatedAt DateTime @default(now())
+  memberUpdatedAt DateTime @updatedAt
+
+  socials    AuthAccount[]
+  categories MemberCategory[]
+  skills     MemberSkill[]
+
+  // STEP 6 — 재능 / 예약
+  talents           Talent[]
+  requestedBookings Booking[]              @relation("RequestedBookings") // 내가 신청한 예약
+  providedBookings  Booking[]              @relation("ProvidedBookings") // 내가 제공하는 예약
+  bookingChanges    BookingStatusHistory[]
+  wallet            Wallet?
+  disputes          TradeDispute[]
+
+  @@map("tbl_member")
+}
+
+model AuthAccount {
+  id               Int          @id @default(autoincrement())
+  memberProvider   AuthProvider
+  memberProviderId String?      @db.VarChar(191)
+  memberPassword   String?      @db.VarChar(100)
+  memberId         Int
+  member           Member       @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, memberProvider])
+  @@map("tbl_auth_account")
+}
+
+model MemberCategory {
+  id       Int                @id @default(autoincrement())
+  memberId Int
+  category TalentCategory
+  kind     MemberCategoryKind
+  member   Member             @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, category, kind])
+  @@map("tbl_member_category")
+}
+
+/// 온보딩에서 입력한 "제공 가능한 재능" 키워드 (실제 재능 등록 Talent 와는 별개)
+model MemberSkill {
+  id       Int    @id @default(autoincrement())
+  memberId Int
+  name     String @db.VarChar(30)
+  member   Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, name])
+  @@map("tbl_member_skill")
+}
+
+/**
+ * ───────────────────────── STEP 6 — 재능 · 예약 ─────────────────────────
+ */
+
+/// 진행 방식 (BOTH = 온·오프라인 모두 가능)
+enum MeetingType {
+  ONLINE
+  OFFLINE
+  BOTH
+}
+
+/// 재능 상태 — 삭제 대신 INACTIVE(비활성화)로 바꿔 예약 이력을 보존한다
+enum TalentStatus {
+  ACTIVE
+  INACTIVE
+}
+
+/// 예약 상태 — STEP 6 에서는 PENDING / ACCEPTED / REJECTED / CANCELLED 전환만 구현
+/// CONFIRMED(코인 LOCK 후), IN_PROGRESS, COMPLETED, DISPUTED 는 STEP 8 이후 사용
+enum BookingStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  CANCELLED
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  DISPUTED
+}
+
+model Talent {
+  id              Int            @id @default(autoincrement())
+  providerId      Int
+  title           String         @db.VarChar(60)
+  category        TalentCategory
+  summary         String         @db.VarChar(100)
+  description     String         @db.Text
+  imageUrl        String?        @db.VarChar(300)
+  /// 1회 진행 시간(분). 60분 단위만 허용 → 필요 코인 = durationMinutes / 60 (정수)
+  durationMinutes Int
+  meetingType     MeetingType
+  /// 오프라인 진행 지역 (ONLINE 이면 null)
+  location        String?        @db.VarChar(50)
+  /// 문자열 배열(JSON): 제공 내용 / 추천 대상 / 준비물 / 진행 방식 / 유의사항
+  offerings       Json
+  targets         Json
+  materials       Json
+  process         Json
+  notes           Json
+  status          TalentStatus   @default(ACTIVE)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  provider     Member               @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  availability TalentAvailability[]
+  blockedDates TalentBlockedDate[]
+  bookings     Booking[]
+
+  @@index([status, category, createdAt])
+  @@index([providerId])
+  @@map("tbl_talent")
+}
+
+/// 주간 예약 가능 시간 (서비스 기준 시간대: Asia/Seoul)
+model TalentAvailability {
+  id          Int     @id @default(autoincrement())
+  talentId    Int
+  /// 0=일 ~ 6=토
+  dayOfWeek   Int     @db.TinyInt
+  /// 하루 중 분 (예: 19:00 → 1140)
+  startMinute Int     @db.SmallInt
+  endMinute   Int     @db.SmallInt
+  isActive    Boolean @default(true)
+  talent      Talent  @relation(fields: [talentId], references: [id], onDelete: Cascade)
+
+  @@index([talentId, dayOfWeek])
+  @@map("tbl_talent_availability")
+}
+
+/// 특정 날짜 예약 불가 (KST 날짜)
+model TalentBlockedDate {
+  id       Int      @id @default(autoincrement())
+  talentId Int
+  date     DateTime @db.Date
+  talent   Talent   @relation(fields: [talentId], references: [id], onDelete: Cascade)
+
+  @@unique([talentId, date])
+  @@map("tbl_talent_blocked_date")
+}
+
+model Booking {
+  id           Int           @id @default(autoincrement())
+  talentId     Int
+  requesterId  Int
+  providerId   Int
+  /// UTC 로 저장, API 는 KST(+09:00) ISO 문자열로 응답
+  startAt      DateTime
+  endAt        DateTime
+  status       BookingStatus @default(PENDING)
+  message      String        @db.VarChar(500)
+  rejectReason String?       @db.VarChar(200)
+
+  // ── STEP 8 거래 진행 시각 (상태는 status 하나로만 관리) ──
+  confirmedAt          DateTime? /// 거래 확정(코인 LOCK) 시각
+  requesterCompletedAt DateTime? /// 신청자 완료 확인
+  providerCompletedAt  DateTime? /// 제공자 완료 확인
+  completedAt          DateTime? /// 정산 완료
+  cancelledAt          DateTime?
+
+  // ── 신청 시점 거래 조건 스냅샷 (재능이 수정돼도 이 예약의 조건은 바뀌지 않음) ──
+  talentTitle      String      @db.VarChar(60)
+  durationMinutes  Int
+  requiredTimeCoin Int
+  meetingType      MeetingType
+  location         String?     @db.VarChar(50)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  talent     Talent                 @relation(fields: [talentId], references: [id], onDelete: Restrict)
+  requester  Member                 @relation("RequestedBookings", fields: [requesterId], references: [id], onDelete: Restrict)
+  provider   Member                 @relation("ProvidedBookings", fields: [providerId], references: [id], onDelete: Restrict)
+  histories  BookingStatusHistory[]
+  coinLock   CoinLock?
+  settlement Settlement?
+  dispute    TradeDispute?
+  ledgers    CoinLedger[]
+
+  @@index([providerId, startAt])
+  @@index([requesterId, startAt])
+  @@index([talentId, startAt])
+  @@index([status])
+  @@map("tbl_booking")
+}
+
+/// 예약 상태 변경 이력 (누가, 언제, 무엇에서 무엇으로)
+model BookingStatusHistory {
+  id             Int            @id @default(autoincrement())
+  bookingId      Int
+  previousStatus BookingStatus?
+  newStatus      BookingStatus
+  changedById    Int
+  reason         String?        @db.VarChar(200)
+  createdAt      DateTime       @default(now())
+
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  changedBy Member  @relation(fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@index([bookingId, createdAt])
+  @@map("tbl_booking_status_history")
+}
+
+// ─────────────────────────── STEP 8 Time Coin ───────────────────────────
+
+/// 회원 지갑 (회원당 1개). 단위: 정수 Time Coin (1시간 = 1 TC)
+/// 총 보유 = availableBalance + lockedBalance. 음수 방지 CHECK 제약은 마이그레이션 SQL 에 있음
+model Wallet {
+  id               Int      @id @default(autoincrement())
+  memberId         Int      @unique
+  availableBalance Int      @default(0)
+  lockedBalance    Int      @default(0)
+  totalEarned      Int      @default(0) /// 누적 적립 (재능 제공 정산)
+  totalSpent       Int      @default(0) /// 누적 사용 (재능 이용 정산)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  member  Member       @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  ledgers CoinLedger[]
+  locks   CoinLock[]
+
+  @@map("tbl_wallet")
+}
+
+enum LedgerType {
+  INITIAL_GRANT /// 초기 지급
+  LOCK /// 거래 확정 → 사용 가능에서 잠금으로
+  REFUND /// 취소 → 잠금에서 사용 가능으로 반환
+  SETTLE_SPEND /// 정산 → 신청자 잠금 코인 사용
+  SETTLE_EARN /// 정산 → 제공자 사용 가능 코인 적립
+}
+
+/// 코인 원장 — 추가만 한다 (수정·삭제 API 없음)
+model CoinLedger {
+  id                    Int        @id @default(autoincrement())
+  walletId              Int
+  bookingId             Int?
+  type                  LedgerType
+  availableDelta        Int
+  lockedDelta           Int
+  availableBalanceAfter Int
+  lockedBalanceAfter    Int
+  description           String     @db.VarChar(200)
+  /// 같은 작업이 두 번 기록되지 않도록 (예: lock:12, settle-in:12, grant:initial:3)
+  idempotencyKey        String     @unique @db.VarChar(100)
+  createdAt             DateTime   @default(now())
+
+  wallet  Wallet   @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@index([walletId, createdAt])
+  @@index([bookingId])
+  @@map("tbl_coin_ledger")
+}
+
+enum CoinLockStatus {
+  LOCKED
+  RELEASED /// 취소로 반환됨
+  SETTLED /// 정산됨
+}
+
+/// 거래별 잠금 (거래당 1개)
+model CoinLock {
+  id         Int            @id @default(autoincrement())
+  bookingId  Int            @unique
+  walletId   Int
+  amount     Int
+  status     CoinLockStatus @default(LOCKED)
+  lockedAt   DateTime       @default(now())
+  releasedAt DateTime?
+  settledAt  DateTime?
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  wallet  Wallet  @relation(fields: [walletId], references: [id], onDelete: Restrict)
+
+  @@map("tbl_coin_lock")
+}
+
+/// 정산 (거래당 1번 — bookingId UNIQUE)
+model Settlement {
+  id          Int      @id @default(autoincrement())
+  bookingId   Int      @unique
+  requesterId Int
+  providerId  Int
+  amount      Int
+  settledAt   DateTime @default(now())
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@map("tbl_settlement")
+}
+
+enum DisputeReason {
+  NO_SHOW /// 상대방 불참
+  NOT_AS_DESCRIBED /// 소개와 다른 내용
+  INCOMPLETE /// 약속한 시간·내용 미완료
+  MISCONDUCT /// 부적절한 행동
+  OTHER
+}
+
+enum DisputeStatus {
+  OPEN /// 접수 (관리자 처리 기능은 이후 단계)
+  RESOLVED
+}
+
+/// 거래 분쟁 (거래당 1건)
+model TradeDispute {
+  id           Int           @id @default(autoincrement())
+  bookingId    Int           @unique
+  reportedById Int
+  reason       DisputeReason
+  description  String        @db.VarChar(1000)
+  status       DisputeStatus @default(OPEN)
+  createdAt    DateTime      @default(now())
+  resolvedAt   DateTime?
+
+  booking    Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  reportedBy Member  @relation(fields: [reportedById], references: [id], onDelete: Restrict)
+
+  @@map("tbl_trade_dispute")
+}

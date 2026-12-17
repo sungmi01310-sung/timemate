@@ -106,19 +106,19 @@ export function FilterPanel({ query, onChange, regions, availableCoin, className
           <span>
             내 코인으로 이용 가능한 재능만
             <span className="block text-caption font-normal text-fg-muted">
-              {availableCoin === undefined ? "로그인 후 사용할 수 있어요" : `사용 가능 ${availableCoin} TC 이내`}
+              {availableCoin === undefined ? "로그인하면 사용할 수 있어요" : `사용 가능 ${availableCoin} TC 이내`}
             </span>
           </span>
         </label>
       </Group>
 
-      <Group title="최소 평점">
+      <Group title="최소 평점" hint="후기 기능이 열리면 사용할 수 있어요.">
         <div className="flex flex-wrap gap-2">
           <Chip selected={query.minRating === null} onClick={() => onChange({ minRating: null })}>
             전체
           </Chip>
           {RATING_OPTIONS.map((r) => (
-            <Chip key={r} selected={query.minRating === r} onClick={() => onChange({ minRating: r })}>
+            <Chip key={r} disabled selected={false} onClick={() => onChange({ minRating: r })}>
               ★ {r} 이상
             </Chip>
           ))}

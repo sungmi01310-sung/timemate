@@ -13,7 +13,7 @@ import { TalentImage } from "./TalentImage";
  */
 export type TalentCardData = Pick<
   Talent,
-  "id" | "title" | "category" | "imageUrl" | "hours" | "mode" | "availableTimes" | "rating" | "reviewCount"
+  "id" | "title" | "category" | "imageUrl" | "hours" | "requiredTimeCoin" | "mode" | "availableTimes" | "rating" | "reviewCount"
 >;
 export type TalentCardProvider = Pick<User, "nickname" | "avatarUrl">;
 
@@ -63,7 +63,7 @@ export function TalentCard({ talent, provider, liked, onToggleLike, layout = "ve
 
       <div className={cx("relative", L.thumb[layout])}>
         <TalentImage src={talent.imageUrl} category={talent.category} className="size-full" iconClassName={L.icon[layout]} />
-        <span className={cx("absolute rounded-full bg-point px-2.5 py-1 text-caption font-bold text-navy", L.coin[layout])}>{talent.hours} TC</span>
+        <span className={cx("absolute rounded-full bg-point px-2.5 py-1 text-caption font-bold text-navy", L.coin[layout])}>{talent.requiredTimeCoin ?? talent.hours} TC</span>
       </div>
 
       <div className={cx("flex min-w-0 flex-1 flex-col gap-2", L.body[layout])}>
