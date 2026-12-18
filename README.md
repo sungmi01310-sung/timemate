@@ -110,11 +110,13 @@ npm run dev:frontend    # http://localhost:3100
 | 예약 가능 일정·재능 신청·수락/거절/취소 | **[API]** `/api/talents/:id/availability`, `/api/bookings*` (+ 상태 이력) | 완료 (STEP 6) |
 | 거래 확정·완료 확인·정산·취소 반환·문제 신고 | **[API]** `POST /api/bookings/:id/confirm`, `/complete`, `/dispute`, `PATCH /cancel` | 완료 (STEP 8). 분쟁 해결(관리자)은 미구현 |
 | 추천·인기 재능 | **[API]** `GET /api/talents?sort=recommended`, `sort=popular` (신청 수 기준) | 평점 기반 정렬은 후기 기능 이후 |
-| 후기·평점 | 없음 — 화면에 "후기 없음" 표시 (가짜 평점 없음) | STEP 9 |
+| 거래 인증 후기 | **[API]** `GET /api/community/talents/:id/reviews` — 완료 거래 참여자의 교환 후기 글 (별점 없음) | 완료 (STEP 9). 별점·평점은 미구현 (재능 헤더의 "후기 없음" 평점 표시는 그대로) |
 | 인기 검색 키워드 | [MOCK] `lib/api/talents.ts` | `/api/search/keywords/popular` |
-| 최근 활동 (거래·예약·채팅) | [MOCK] `lib/api/activity.ts` | STEP 6~8: `GET /api/me/activity` |
+| 거래 채팅 (실시간) | **[API]** Socket.IO `/socket.io` + `/api/chat/*` ([docs/socket-events.md](docs/socket-events.md)) | 완료 (STEP 7). 이미지 첨부는 미지원 |
+| 최근 활동 (거래·예약·채팅) — 홈 요약 | [MOCK] `lib/api/activity.ts` | `GET /api/me/activity` (마이페이지 단계) |
 | 관심(하트) 재능 | [MOCK] `store/likeStore.ts` (localStorage) | `POST/DELETE /api/talents/:id/like`, `GET /api/me/likes` |
-| 커뮤니티·알림 | [MOCK] `mocks/data.ts` | STEP 9, 11 |
+| 커뮤니티 (글·댓글·좋아요·북마크·검색·모임·챌린지·신고·내 활동) | **[API]** `/api/community/*` + Socket.IO 커뮤니티 이벤트 | 완료 (STEP 9) |
+| 알림 | [MOCK] `mocks/data.ts` | STEP 11 |
 
 코드에서 `[MOCK]` / `[API]` 주석으로 구분합니다. `NEXT_PUBLIC_USE_MOCK=false` 로 전환합니다.
 
@@ -137,6 +139,29 @@ npm run dev:frontend    # http://localhost:3100
 - 정합성: 한 트랜잭션(READ COMMITTED) 안에서 예약 행 → 지갑 행 순서로 `SELECT … FOR UPDATE`, 잔액은 `UPDATE … WHERE available >= n` 조건부 변경,
   원장 `idempotencyKey`·CoinLock/Settlement/TradeDispute `bookingId` UNIQUE, 잔액 음수 금지 CHECK 제약. 이벤트는 커밋 후에만 발행(현재 로그)
 - 화면: `/my/coin`(지갑·요약·차트), `/my/coin/history`(필터·기간·페이지), `/my/trades/[id]`(거래 요약·진행 상황·이력). 잔액은 서버 값만 표시
+
+## 거래 채팅 (STEP 7)
+
+- 예약 1건 = 채팅방 1개. 신청 트랜잭션에서 방·참여자 2명·첫 시스템 메시지를 함께 만든다. 채팅방 생성 API 없음
+- 기존 예약: `cd backend && npm run build && npm run chat:backfill` (멱등 — 상태 이력마다 시스템 메시지 1개)
+- 소켓 인증은 HttpOnly 쿠키, Origin 검사, 이벤트마다 만료·참여자 확인. 메시지는 MySQL 저장 후에만 전달, `clientMessageId` 로 중복 방지
+- 거래 알림(시스템 메시지)은 상태 이력과 같은 트랜잭션에서 저장, 실시간 전달은 커밋 후. 거래 버튼은 기존 REST(STEP 6·8)를 그대로 사용
+- 화면: `/chat`, `/chat/[roomId]` — 데스크톱 3단 / 태블릿 거래 패널 drawer / 모바일 하단 시트. 헤더·하단 탭에 안 읽은 수 배지
+- 이벤트 명세·Nginx(WSS) 설정·보안 점검: [docs/socket-events.md](docs/socket-events.md)
+
+## 커뮤니티 (STEP 9)
+
+- 화면: `/community`(피드·검색·카테고리·인기), `/community/[id]`, `/community/write`, `/community/groups`, `/community/challenges`, `/my/posts`(내 활동). 목록·상세는 비회원도 열람
+- 작성자·신고자는 JWT 회원. 좋아요·북마크는 (회원, 대상) 복합 UNIQUE, 카운터는 원자적 증감(Raw SQL). 화면은 Optimistic Update 후 실패 시 되돌림
+- 검색: MySQL(제목·본문·닉네임·태그) + 카테고리·기간·태그 필터, URL 쿼리 반영 + 400ms debounce. Elasticsearch 미사용
+- Redis(장애 시에도 서비스 계속 — fail-open): 조회수 24시간 중복 방지, 인기 글·태그 캐시 5분, 작성 빈도 제한. 원본은 MySQL
+- 인기 점수(7일): 좋아요×3 + 댓글×2 + 조회×0.2, 같으면 최신순
+- 모임: 신청·수락은 모임 행 `SELECT … FOR UPDATE` 후 인원 재집계 → 동시 신청에도 정원 초과 없음. 그룹 채팅은 없음
+- 챌린지: 인증은 하루 1회(`UNIQUE(participantId, checkInDate)`), 날짜는 서버 KST, 기간 안에서만. 진행률은 서버 계산
+  - 예시 챌린지 4개: `cd backend && npm run build && SEED_CREATOR_EMAIL=<기존 회원 이메일> npm run challenge:seed` (제목 기준 멱등, isSample 표시)
+- 신고: `POST /api/community/reports` 만 제공 — 중복 409, 24시간 10건, 자동 삭제 없음. 조회·처리 API 는 관리자 권한 검증 도입 전까지 만들지 않음
+- 교환 후기: COMPLETED 거래 참여자만 "거래 인증" 표시, 거래 id 는 응답에 없음. 재능 상세 "후기" 영역에 표시
+- 실시간 이벤트: [docs/socket-events.md](docs/socket-events.md) 의 "커뮤니티 실시간 이벤트" · 학습 정리: [docs/step9-community.md](docs/step9-community.md)
 
 ## Next.js 16 주의사항
 

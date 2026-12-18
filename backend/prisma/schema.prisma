@@ -82,6 +82,23 @@ model Member {
   wallet            Wallet?
   disputes          TradeDispute[]
 
+  // STEP 7 — 채팅
+  chatParticipations ChatParticipant[]
+  chatMessages       ChatMessage[]
+
+  // STEP 9 — 커뮤니티
+  posts             Post[]
+  postImages        PostImage[]
+  comments          Comment[]
+  postLikes         PostLike[]
+  commentLikes      CommentLike[]
+  bookmarks         Bookmark[]
+  communityReports  CommunityReport[]
+  ownedStudyGroups  StudyGroup[]
+  studyMemberships  StudyGroupMember[]
+  createdChallenges Challenge[]
+  challengeJoins    ChallengeParticipant[]
+
   @@map("tbl_member")
 }
 
@@ -238,14 +255,16 @@ model Booking {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  talent     Talent                 @relation(fields: [talentId], references: [id], onDelete: Restrict)
-  requester  Member                 @relation("RequestedBookings", fields: [requesterId], references: [id], onDelete: Restrict)
-  provider   Member                 @relation("ProvidedBookings", fields: [providerId], references: [id], onDelete: Restrict)
-  histories  BookingStatusHistory[]
-  coinLock   CoinLock?
-  settlement Settlement?
-  dispute    TradeDispute?
-  ledgers    CoinLedger[]
+  talent      Talent                 @relation(fields: [talentId], references: [id], onDelete: Restrict)
+  requester   Member                 @relation("RequestedBookings", fields: [requesterId], references: [id], onDelete: Restrict)
+  provider    Member                 @relation("ProvidedBookings", fields: [providerId], references: [id], onDelete: Restrict)
+  histories   BookingStatusHistory[]
+  coinLock    CoinLock?
+  settlement  Settlement?
+  dispute     TradeDispute?
+  ledgers     CoinLedger[]
+  chatRoom    ChatRoom?
+  reviewPosts Post[]
 
   @@index([providerId, startAt])
   @@index([requesterId, startAt])
@@ -388,4 +407,389 @@ model TradeDispute {
   reportedBy Member  @relation(fields: [reportedById], references: [id], onDelete: Restrict)
 
   @@map("tbl_trade_dispute")
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// STEP 7 — 실시간 채팅 (예약 1건 = 채팅방 1개)
+// - 예약 상태는 Booking 에만 있다. 채팅에는 상태를 중복 저장하지 않는다.
+// - 메시지 id(자동 증가)가 정렬·커서·읽음 기준이다.
+// ═══════════════════════════════════════════════════════════════════════
+
+enum ChatMessageType {
+  TEXT /// 회원이 보낸 메시지
+  SYSTEM /// 서버만 만드는 거래 알림 (senderId = null)
+}
+
+model ChatRoom {
+  id            Int       @id @default(autoincrement())
+  bookingId     Int       @unique
+  lastMessageId Int? /// 목록 정렬·미리보기용 (메시지 저장 트랜잭션에서 갱신)
+  lastMessageAt DateTime?
+  createdAt     DateTime  @default(now())
+
+  booking      Booking           @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  participants ChatParticipant[]
+  messages     ChatMessage[]
+
+  @@index([lastMessageAt])
+  @@map("tbl_chat_room")
+}
+
+model ChatParticipant {
+  id                Int       @id @default(autoincrement())
+  roomId            Int
+  memberId          Int
+  lastReadMessageId Int? /// 앞으로만 이동한다
+  lastReadAt        DateTime?
+  joinedAt          DateTime  @default(now())
+
+  room   ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  member Member   @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@unique([roomId, memberId])
+  @@index([memberId])
+  @@map("tbl_chat_participant")
+}
+
+model ChatMessage {
+  id              Int             @id @default(autoincrement())
+  roomId          Int
+  senderId        Int? /// SYSTEM 이면 null
+  type            ChatMessageType @default(TEXT)
+  content         String          @db.VarChar(1000)
+  clientMessageId String?         @db.VarChar(64) /// 클라이언트 재전송 중복 방지 키
+  systemEventId   String?         @unique @db.VarChar(64) /// 시스템 메시지 중복 방지 (history:{id})
+  systemPayload   Json? /// { bookingId, status, ... } — 화면 표시용
+  createdAt       DateTime        @default(now())
+
+  room   ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  sender Member?  @relation(fields: [senderId], references: [id], onDelete: Restrict)
+
+  @@unique([senderId, clientMessageId])
+  @@index([roomId, id])
+  @@map("tbl_chat_message")
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// STEP 9 — 커뮤니티 (게시글·댓글·좋아요·북마크·태그·신고 / 스터디·모임 / 성장 챌린지)
+// - MySQL 이 최종 원본. 좋아요·댓글 수 컬럼은 행 추가·삭제와 같은 트랜잭션에서 갱신한다.
+// - 게시글·댓글은 Soft Delete (deletedAt). 좋아요·신고 기록은 남긴다.
+// - 모임·챌린지는 게시글과 독립된 테이블이다.
+// ═══════════════════════════════════════════════════════════════════════
+
+enum PostCategory {
+  FREE /// 자유게시판
+  TALENT /// 재능 이야기
+  QUESTION /// 질문과 답변
+  REVIEW /// 교환 후기
+}
+
+model Post {
+  id           Int          @id @default(autoincrement())
+  authorId     Int
+  category     PostCategory
+  title        String       @db.VarChar(100)
+  content      String       @db.Text
+  viewCount    Int          @default(0)
+  likeCount    Int          @default(0)
+  commentCount Int          @default(0) /// 삭제되지 않은 댓글 + 대댓글 수
+  /// 교환 후기 인증: 작성자가 참여한 COMPLETED 거래 (서버만 설정, 공개 응답에 id 를 내보내지 않음)
+  bookingId    Int?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  deletedAt    DateTime?
+
+  author    Member      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  booking   Booking?    @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  images    PostImage[]
+  tags      PostTag[]
+  comments  Comment[]
+  likes     PostLike[]
+  bookmarks Bookmark[]
+
+  @@unique([bookingId, authorId]) /// 거래 1건당 후기 1개 (작성자별)
+  @@index([category, deletedAt, createdAt])
+  @@index([deletedAt, createdAt])
+  @@index([authorId, createdAt])
+  @@map("tbl_post")
+}
+
+/// 게시글 이미지 — 먼저 업로드(postId=null) 후 게시글 등록 때 연결. 업로더 본인의 미사용 이미지만 연결 가능
+model PostImage {
+  id         Int      @id @default(autoincrement())
+  uploaderId Int
+  postId     Int?
+  path       String   @db.VarChar(255)
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  uploader Member @relation(fields: [uploaderId], references: [id], onDelete: Restrict)
+  post     Post?  @relation(fields: [postId], references: [id], onDelete: SetNull)
+
+  @@index([postId, sortOrder])
+  @@index([uploaderId, postId])
+  @@map("tbl_post_image")
+}
+
+model Tag {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique @db.VarChar(20) /// 소문자·공백 제거
+  createdAt DateTime @default(now())
+
+  posts PostTag[]
+
+  @@map("tbl_tag")
+}
+
+/// 게시글 N:M 태그 (연결 테이블)
+model PostTag {
+  postId Int
+  tagId  Int
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Restrict)
+
+  @@id([postId, tagId])
+  @@index([tagId])
+  @@map("tbl_post_tag")
+}
+
+model Comment {
+  id        Int       @id @default(autoincrement())
+  postId    Int
+  authorId  Int
+  /// 대댓글이면 부모 댓글 id (1단계만 — 부모는 항상 최상위 댓글)
+  parentId  Int?
+  content   String    @db.VarChar(1000)
+  likeCount Int       @default(0)
+  createdAt DateTime  @default(now())
+  editedAt  DateTime?
+  deletedAt DateTime?
+
+  post    Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author  Member        @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  parent  Comment?      @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Restrict)
+  replies Comment[]     @relation("CommentReplies")
+  likes   CommentLike[]
+
+  @@index([postId, parentId, id])
+  @@index([authorId, createdAt])
+  @@map("tbl_comment")
+}
+
+model PostLike {
+  id        Int      @id @default(autoincrement())
+  postId    Int
+  memberId  Int
+  createdAt DateTime @default(now())
+
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  member Member @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@unique([postId, memberId])
+  @@index([memberId])
+  @@map("tbl_post_like")
+}
+
+model CommentLike {
+  id        Int      @id @default(autoincrement())
+  commentId Int
+  memberId  Int
+  createdAt DateTime @default(now())
+
+  comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  member  Member  @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@unique([commentId, memberId])
+  @@index([memberId])
+  @@map("tbl_comment_like")
+}
+
+model Bookmark {
+  id        Int      @id @default(autoincrement())
+  postId    Int
+  memberId  Int
+  createdAt DateTime @default(now())
+
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  member Member @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@unique([postId, memberId])
+  @@index([memberId, createdAt])
+  @@map("tbl_bookmark")
+}
+
+enum ReportTargetType {
+  POST
+  COMMENT
+}
+
+enum ReportReason {
+  SPAM /// 스팸·광고
+  INAPPROPRIATE /// 부적절한 콘텐츠
+  ABUSE /// 욕설·비방
+  PRIVACY /// 개인정보 노출
+  FALSE_INFO /// 허위 정보
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN /// 접수 (관리자 처리 기능은 이후 단계)
+  RESOLVED
+  DISMISSED
+}
+
+/// 커뮤니티 신고 — 신고자 정보는 일반 사용자에게 노출하지 않는다
+model CommunityReport {
+  id          Int              @id @default(autoincrement())
+  reporterId  Int
+  targetType  ReportTargetType
+  targetId    Int
+  reason      ReportReason
+  description String?          @db.VarChar(500)
+  status      ReportStatus     @default(OPEN)
+  createdAt   DateTime         @default(now())
+
+  reporter Member @relation(fields: [reporterId], references: [id], onDelete: Restrict)
+
+  @@unique([reporterId, targetType, targetId]) /// 같은 대상 중복 신고 방지
+  @@index([targetType, targetId])
+  @@map("tbl_community_report")
+}
+
+// ── 스터디·모임 ──────────────────────────────────────
+
+enum StudyGroupStatus {
+  RECRUITING /// 모집 중
+  CLOSED /// 모집 마감
+  IN_PROGRESS /// 진행 중
+  COMPLETED /// 종료
+  CANCELLED /// 취소
+}
+
+enum StudyJoinPolicy {
+  INSTANT /// 즉시 참여
+  APPROVAL /// 모임장 승인 후 참여
+}
+
+enum StudyMemberRole {
+  OWNER
+  MEMBER
+}
+
+enum StudyMemberStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+model StudyGroup {
+  id           Int              @id @default(autoincrement())
+  ownerId      Int
+  title        String           @db.VarChar(60)
+  category     TalentCategory
+  imageUrl     String?          @db.VarChar(255)
+  summary      String           @db.VarChar(120)
+  description  String           @db.Text
+  goal         String           @db.VarChar(500)
+  target       String?          @db.VarChar(300) /// 추천 참여 대상
+  maxMembers   Int /// 모임장 포함
+  meetingType  MeetingType
+  location     String?          @db.VarChar(50)
+  startDate    DateTime         @db.Date /// KST 날짜
+  endDate      DateTime         @db.Date
+  schedule     String           @db.VarChar(200) /// 예: 매주 화·목 20:00
+  recruitUntil DateTime         @db.Date /// 모집 마감일 (KST, 포함)
+  joinPolicy   StudyJoinPolicy
+  status       StudyGroupStatus @default(RECRUITING)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  owner   Member             @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  members StudyGroupMember[]
+
+  @@index([status, recruitUntil])
+  @@index([category, status])
+  @@map("tbl_study_group")
+}
+
+model StudyGroupMember {
+  id         Int               @id @default(autoincrement())
+  groupId    Int
+  memberId   Int
+  role       StudyMemberRole   @default(MEMBER)
+  status     StudyMemberStatus
+  message    String?           @db.VarChar(300) /// 신청 한마디
+  joinedAt   DateTime          @default(now())
+  approvedAt DateTime?
+  updatedAt  DateTime          @updatedAt
+
+  group  StudyGroup @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  member Member     @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@unique([groupId, memberId])
+  @@index([memberId, status])
+  @@map("tbl_study_group_member")
+}
+
+// ── 성장 챌린지 ──────────────────────────────────────
+
+enum ChallengeParticipantStatus {
+  ACTIVE
+  WITHDRAWN
+}
+
+model Challenge {
+  id          Int            @id @default(autoincrement())
+  creatorId   Int
+  title       String         @db.VarChar(60)
+  category    TalentCategory
+  imageUrl    String?        @db.VarChar(255)
+  description String         @db.Text
+  goal        String         @db.VarChar(200)
+  certMethod  String         @db.VarChar(300) /// 인증 방법 안내
+  startDate   DateTime       @db.Date /// KST 날짜
+  endDate     DateTime       @db.Date
+  targetCount Int /// 목표 인증 횟수
+  isSample    Boolean        @default(false) /// 개발용 seed 예시 챌린지
+  createdAt   DateTime       @default(now())
+
+  creator      Member                 @relation(fields: [creatorId], references: [id], onDelete: Restrict)
+  participants ChallengeParticipant[]
+
+  @@index([startDate, endDate])
+  @@map("tbl_challenge")
+}
+
+model ChallengeParticipant {
+  id          Int                        @id @default(autoincrement())
+  challengeId Int
+  memberId    Int
+  status      ChallengeParticipantStatus @default(ACTIVE)
+  joinedAt    DateTime                   @default(now())
+  updatedAt   DateTime                   @updatedAt
+
+  challenge Challenge          @relation(fields: [challengeId], references: [id], onDelete: Restrict)
+  member    Member             @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  checkIns  ChallengeCheckIn[]
+
+  @@unique([challengeId, memberId])
+  @@index([memberId, status])
+  @@map("tbl_challenge_participant")
+}
+
+model ChallengeCheckIn {
+  id            Int      @id @default(autoincrement())
+  participantId Int
+  checkInDate   DateTime @db.Date /// KST 날짜 (서버 기준)
+  content       String   @db.VarChar(500)
+  imageUrl      String?  @db.VarChar(255)
+  createdAt     DateTime @default(now())
+
+  participant ChallengeParticipant @relation(fields: [participantId], references: [id], onDelete: Restrict)
+
+  @@unique([participantId, checkInDate]) /// 하루 1회
+  @@index([checkInDate])
+  @@map("tbl_challenge_check_in")
 }

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { ArrowLeft, ChevronRight, Clock, EyeOff, FileQuestion, MapPin, MessageSquareText, Monitor, Pencil } from "lucide-react";
+import { ArrowLeft, ChevronRight, Clock, EyeOff, FileQuestion, MapPin, Monitor, Pencil } from "lucide-react";
 import { Avatar, Badge, Button, EmptyState, ErrorState, LoadingRegion, Rating, Skeleton, SkeletonText } from "@/components/common";
 import { TalentCard, TalentImage } from "@/components/domain";
 import { getProviderTalents, getTalentDetail, type TalentDetailResponse } from "@/lib/api/talents";
@@ -13,6 +13,7 @@ import { TRADE_MODE_LABEL, categoryLabel } from "@/types";
 import { ApplyCard, MobileApplyBar } from "./ApplyCard";
 import { ScheduleTable } from "./ScheduleTable";
 import { LAST_SEARCH_KEY } from "./useTalentQuery";
+import { TalentReviews } from "@/components/community/TalentReviews";
 
 /** '목록으로' — 마지막 검색 조건이 있으면 그 URL 로, 없으면 /talents */
 function BackToList() {
@@ -220,9 +221,7 @@ function TalentDetailView({ talent }: { talent: TalentDetailResponse }) {
           </Section>
 
           <Section id="reviews" title="후기">
-            <p className="flex items-center justify-center gap-2 rounded-md bg-gray-100 px-4 py-8 text-body-sm text-fg-muted">
-              <MessageSquareText size={16} aria-hidden /> 아직 후기가 없어요. 거래가 완료되면 후기를 남길 수 있어요.
-            </p>
+            <TalentReviews talentId={Number(talent.id)} />
           </Section>
 
           {others.data && others.data.length > 0 && (

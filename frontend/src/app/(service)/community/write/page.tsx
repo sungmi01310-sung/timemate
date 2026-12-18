@@ -1,7 +1,9 @@
-import { ComingSoon } from "@/components/layout/ComingSoon";
+import type { Metadata } from "next";
+import { WritePostPage } from "@/components/community/WritePostPage";
 
-export const metadata = { title: "글쓰기" };
+export const metadata: Metadata = { title: "글쓰기" };
 
+/** 로그인 필요 ((service) 그룹) — 실제 권한은 서버 JwtAuthGuard 가 확인 */
 export default function Page() {
-  return <ComingSoon title="글쓰기" step={9} />;
+  return <WritePostPage />;
 }

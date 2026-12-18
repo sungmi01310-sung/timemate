@@ -7,6 +7,8 @@ import { AuthModule } from './module/auth/auth.module.js';
 import { TalentModule } from './module/talent/talent.module.js';
 import { BookingModule } from './module/booking/booking.module.js';
 import { WalletModule } from './module/wallet/wallet.module.js';
+import { ChatModule } from './module/chat/chat.module.js';
+import { CommunityModule } from './module/community/community.module.js';
 
 @Module({
   imports: [
@@ -16,6 +18,8 @@ import { WalletModule } from './module/wallet/wallet.module.js';
     TalentModule,
     BookingModule,
     WalletModule,
+    ChatModule,
+    CommunityModule,
   ],
   controllers: [AppController],
   providers: [AppService],

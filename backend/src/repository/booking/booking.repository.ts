@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, type BookingStatus } from '@prisma/client';
 import { PrismaService } from '../../service/prisma/prisma.service.js';
+import { writeSystemMessage } from '../chat/chat-system.writer.js';
 
 const MEMBER_BRIEF = { select: { id: true, memberNickname: true, memberProfile: true } } as const;
 
@@ -46,11 +47,23 @@ export class BookingRepository {
     await tx.$queryRaw`SELECT id FROM tbl_member WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
   }
 
-  create(tx: Prisma.TransactionClient, data: Prisma.BookingUncheckedCreateInput, changedById: number) {
-    return tx.booking.create({
+  /** 예약 + 첫 이력 + 채팅방(참여자 2명) + 첫 시스템 메시지를 한 트랜잭션에서 만든다 (STEP 7) */
+  async create(tx: Prisma.TransactionClient, data: Prisma.BookingUncheckedCreateInput, changedById: number) {
+    const booking = await tx.booking.create({
       data: { ...data, histories: { create: { previousStatus: null, newStatus: data.status ?? 'PENDING', changedById } } },
       include: BOOKING_DETAIL_INCLUDE,
     });
+    const first = booking.histories[0];
+    await writeSystemMessage(tx, {
+      bookingId: booking.id,
+      historyId: first.id,
+      from: null,
+      to: first.newStatus,
+      reason: null,
+      actorId: changedById,
+      createdAt: first.createdAt,
+    });
+    return booking;
   }
 
   /**
@@ -64,8 +77,11 @@ export class BookingRepository {
   }
 
   /** 트랜잭션 안에서 상태 이력 기록 */
-  addHistory(tx: Prisma.TransactionClient, bookingId: number, from: BookingStatus, to: BookingStatus, changedById: number, reason: string | null) {
-    return tx.bookingStatusHistory.create({ data: { bookingId, previousStatus: from, newStatus: to, changedById, reason } });
+  /** 트랜잭션 안에서 상태 이력 + 채팅 시스템 메시지 기록 (둘은 함께 커밋·롤백된다) */
+  async addHistory(tx: Prisma.TransactionClient, bookingId: number, from: BookingStatus, to: BookingStatus, changedById: number, reason: string | null) {
+    const history = await tx.bookingStatusHistory.create({ data: { bookingId, previousStatus: from, newStatus: to, changedById, reason } });
+    await writeSystemMessage(tx, { bookingId, historyId: history.id, from, to, reason, actorId: changedById, createdAt: history.createdAt });
+    return history;
   }
 
   findParties(id: number) {
@@ -94,7 +110,7 @@ export class BookingRepository {
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.booking.updateMany({ where: { id, status: from }, data: { ...extra, status: to } });
       if (count === 0) return false;
-      await tx.bookingStatusHistory.create({ data: { bookingId: id, previousStatus: from, newStatus: to, changedById, reason } });
+      await this.addHistory(tx, id, from, to, changedById, reason);
       return true;
     });
   }

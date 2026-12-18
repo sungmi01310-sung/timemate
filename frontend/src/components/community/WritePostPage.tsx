@@ -1,0 +1,52 @@
+"use client";
+
+import { useParams } from "next/navigation";
+import { FileX2 } from "lucide-react";
+import { Button, EmptyState, ErrorState, LoadingRegion, Skeleton } from "@/components/common";
+import { ApiError } from "@/lib/api/client";
+import { getPostForEdit } from "@/lib/api/community";
+import { useAsync } from "@/lib/useAsync";
+import { PostForm } from "./PostForm";
+
+export function WritePostPage() {
+  return (
+    <div className="page-container max-w-3xl">
+      <h1 className="text-h1">어떤 이야기를 나누고 싶으신가요?</h1>
+      <p className="mt-1.5 mb-6 text-fg-muted md:mb-8">배움과 경험을 나누면 메이트들에게 큰 힘이 돼요.</p>
+      <PostForm />
+    </div>
+  );
+}
+
+/** 수정 — 작성자 본인만 (서버가 403 으로 다시 확인) */
+export function EditPostPage() {
+  const { postId } = useParams<{ postId: string }>();
+  const id = Number(postId);
+  const post = useAsync(() => getPostForEdit(id), [id]);
+  const status = post.error instanceof ApiError ? post.error.status : 0;
+
+  return (
+    <div className="page-container max-w-3xl">
+      <h1 className="mb-6 text-h1 md:mb-8">게시글 수정</h1>
+      {post.loading ? (
+        <LoadingRegion label="게시글을 불러오는 중">
+          <Skeleton className="h-96 rounded-lg" />
+        </LoadingRegion>
+      ) : post.data ? (
+        <PostForm initial={post.data} />
+      ) : (
+        <div className="rounded-lg border border-divider bg-surface">
+          {[403, 404, 410].includes(status) ? (
+            <EmptyState
+              icon={<FileX2 size={24} />}
+              title={status === 403 ? "본인이 작성한 글만 수정할 수 있어요" : status === 410 ? "삭제된 게시글이에요" : "게시글을 찾을 수 없어요"}
+              action={<Button href="/community">커뮤니티로 가기</Button>}
+            />
+          ) : (
+            <ErrorState onRetry={post.reload} />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

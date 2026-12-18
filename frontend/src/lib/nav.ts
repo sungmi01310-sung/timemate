@@ -49,7 +49,7 @@ export const MY_NAV: NavItem[] = [
   { href: "/my/trades", label: "신청 관리", icon: ReceiptText },
   { href: "/my/coin", label: "Time Coin", icon: Coins },
   { href: "/my/stats", label: "가계부·통계", icon: BarChart3 },
-  { href: "/my/posts", label: "내 글", icon: FileText },
+  { href: "/my/posts", label: "내 활동", icon: FileText },
   { href: "/my/settings", label: "설정", icon: Settings },
 ];
 

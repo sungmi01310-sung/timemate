@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { BookingStatus, MeetingType, MemberStatus, TalentStatus, type Prisma } from '@prisma/client';
 import { BookingRepository, type BookingWithDetail, type BookingWithRelations } from '../../repository/booking/booking.repository.js';
+import { TradeEvents } from './trade.events.js';
 import { TalentRepository } from '../../repository/talent/talent.repository.js';
 import { TalentImageStorage } from '../talent/talent-image.storage.js';
 import type { BookingListQuery, CreateBookingDTO } from '../../domain/dto/booking.dto.js';
@@ -39,6 +40,7 @@ export class BookingService {
     private readonly bookingRepository: BookingRepository,
     private readonly talentRepository: TalentRepository,
     private readonly imageStorage: TalentImageStorage,
+    private readonly events: TradeEvents,
   ) {}
 
   // ───────────────────────── 권한 규칙 ─────────────────────────
@@ -213,6 +215,8 @@ export class BookingService {
       };
       return this.bookingRepository.create(tx, data, requesterId);
     });
+    // 커밋 이후에만 발행 (채팅방 생성·시스템 메시지 알림)
+    this.events.emit('booking.requested', { bookingId: created.id, memberIds: [requesterId, providerId], actorId: requesterId });
     return this.toDetail(created, requesterId);
   }
 
@@ -254,6 +258,11 @@ export class BookingService {
     );
     if (!changed) throw new ConflictException(RACE_MESSAGE);
 
+    this.events.emit(action === 'accept' ? 'booking.accepted' : 'booking.rejected', {
+      bookingId: id,
+      memberIds: [booking.requesterId, booking.providerId],
+      actorId: memberId,
+    });
     return this.detail(id, memberId);
   }
 

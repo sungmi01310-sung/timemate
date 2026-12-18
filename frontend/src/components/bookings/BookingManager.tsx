@@ -11,6 +11,7 @@ import { readSearchParam } from "@/lib/auth/policy";
 import { useAsync } from "@/lib/useAsync";
 import { useNow } from "@/lib/useNow";
 import { TradeActions } from "./TradeActions";
+import { ChatLinkButton } from "@/components/chat/ChatLinkButton";
 
 type Box = "received" | "sent";
 
@@ -146,6 +147,7 @@ function BookingCard({ booking: b, onChanged }: { booking: Booking; onChanged: (
           <Button size="sm" variant="ghost" href={`/my/trades/${b.id}`}>
             상세 보기
           </Button>
+          <ChatLinkButton bookingId={b.id} variant="ghost" />
           <TradeActions booking={b} onDone={onChanged} />
         </div>
       </div>

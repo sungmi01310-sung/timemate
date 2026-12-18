@@ -5,6 +5,7 @@ import bcrypt from 'bcrypt';
 import { JwtTokenService } from '../jwt/jwtToken.service.js';
 import { MemberService } from '../member/member.service.js';
 import { RedisService } from '../redis/redis.service.js';
+import { SessionEvents } from './session.events.js';
 import { MemberRepository } from '../../repository/member/member.repository.js';
 import type { RegisterDTO, ResetPasswordDTO } from '../../domain/dto/auth.dto.js';
 import type { MemberResponse } from '../../domain/response/member.response.js';
@@ -42,6 +43,7 @@ export class AuthService {
     private readonly memberService: MemberService,
     private readonly redisService: RedisService,
     config: ConfigService,
+    private readonly sessionEvents: SessionEvents,
   ) {
     this.maxLoginAttempts = Number(config.get('LOGIN_MAX_ATTEMPTS', 5));
     this.loginLockSeconds = Number(config.get('LOGIN_LOCK_SECONDS', 900));
@@ -150,7 +152,9 @@ export class AuthService {
   /** 로그아웃 — Refresh 세션 삭제 + Access 블랙리스트 */
   async logout(accessToken: string | undefined, refreshToken: string | undefined) {
     await this.jwtTokenService.revokeRefreshToken(refreshToken);
-    await this.jwtTokenService.blacklistAccessToken(accessToken);
+    const claims = await this.jwtTokenService.blacklistAccessToken(accessToken);
+    // 이 토큰으로 연결된 채팅 소켓 끊기 (STEP 7)
+    if (claims) this.sessionEvents.emitLogout({ memberId: claims.id, jti: claims.jti });
   }
 
   async me(memberId: number) {

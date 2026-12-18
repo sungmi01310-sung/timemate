@@ -1,0 +1,158 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+import { ChevronLeft, ReceiptText, WifiOff } from "lucide-react";
+import { Avatar, Badge, Button, ErrorState, Skeleton, Spinner } from "@/components/common";
+import { BOOKING_STATUS_META, displayStatus } from "@/lib/booking/policy";
+import { useNow } from "@/lib/useNow";
+import { useAuthStore } from "@/store/authStore";
+import { closeRoom, openRoom, useChatStore, type ConnectionState } from "@/store/chatStore";
+import { ChatInput } from "./ChatInput";
+import { ChatMessageList } from "./ChatMessageList";
+import { ChatTradePanel, TradeDrawer } from "./ChatTradePanel";
+
+/** 채팅방 — 헤더 · 메시지 · 입력 (+ xl 이상에서 오른쪽 거래 패널) */
+export function ChatRoomView() {
+  const { roomId: raw } = useParams<{ roomId: string }>();
+  const roomId = /^\d+$/.test(raw) ? Number(raw) : null;
+  const memberId = useAuthStore((s) => s.member?.id ?? null);
+
+  useEffect(() => {
+    if (roomId === null) return;
+    void openRoom(roomId);
+    return () => closeRoom(roomId);
+  }, [roomId]);
+
+  if (roomId === null || memberId === null) return <RoomError status={404} message="채팅방을 찾을 수 없어요." />;
+  return <Room roomId={roomId} memberId={memberId} />;
+}
+
+function Room({ roomId, memberId }: { roomId: number; memberId: number }) {
+  const detail = useChatStore((s) => s.details[roomId]);
+  const error = useChatStore((s) => s.detailError[roomId]);
+  const room = useChatStore((s) => s.messages[roomId]);
+  const connection = useChatStore((s) => s.connection);
+  const counterpartRead = useChatStore((s) => s.counterpartRead[roomId] ?? null);
+  const typingId = useChatStore((s) => s.typing[roomId] ?? null);
+  const online = useChatStore((s) => (detail ? (s.presence[detail.counterpart.id] ?? detail.counterpartOnline) : false));
+  const now = useNow();
+  const [tradeOpen, setTradeOpen] = useState(false);
+
+  if (error && !detail) return <RoomError status={error.status} message={error.message} onRetry={() => void openRoom(roomId)} />;
+
+  const meta = detail ? BOOKING_STATUS_META[displayStatus(detail.booking, now)] : null;
+  const offline = connection !== "connected";
+
+  return (
+    <div className="flex min-h-0 flex-1" data-chat-room>
+      <section aria-label="대화" className="flex min-w-0 flex-1 flex-col bg-bg">
+        <header className="flex items-center gap-2 border-b border-divider bg-surface px-2 py-2 md:px-4">
+          <Link href="/chat" className="flex size-10 items-center justify-center rounded-full text-fg-muted hover:bg-surface-hover md:hidden" aria-label="채팅 목록으로">
+            <ChevronLeft size={22} />
+          </Link>
+          {detail ? (
+            <>
+              <span className="relative shrink-0">
+                <Avatar name={detail.counterpart.nickname} src={detail.counterpart.profileImageUrl ?? undefined} size={38} />
+                {online && <span className="absolute right-0 bottom-0 size-2.5 rounded-full border-2 border-surface bg-success" aria-hidden />}
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="flex items-center gap-1.5">
+                  <strong className="truncate">{detail.counterpart.nickname}</strong>
+                  <span className="shrink-0 text-caption text-fg-muted">{online ? "접속 중" : "오프라인"}</span>
+                </span>
+                <span className="flex min-w-0 items-center gap-1.5 text-caption text-fg-muted">
+                  {meta && (
+                    <Badge tone={meta.tone} className="shrink-0">
+                      {meta.label}
+                    </Badge>
+                  )}
+                  <span className="truncate">{detail.booking.talentTitle}</span>
+                </span>
+              </div>
+            </>
+          ) : (
+            <div className="flex flex-1 items-center gap-2">
+              <Skeleton className="size-[38px] rounded-full" />
+              <Skeleton className="h-4 w-32" />
+            </div>
+          )}
+          <ConnectionStatus state={connection} />
+          {detail && (
+            <Button variant="outline" size="sm" leftIcon={<ReceiptText size={16} />} onClick={() => setTradeOpen(true)} className="xl:hidden">
+              거래 정보
+            </Button>
+          )}
+        </header>
+
+        {!room || room.loading ? (
+          <div className="flex flex-1 items-center justify-center text-fg-muted">
+            <Spinner size={24} label="메시지를 불러오는 중" />
+          </div>
+        ) : room.error && room.items.length === 0 ? (
+          <div className="flex flex-1 items-center justify-center">
+            <ErrorState title="메시지를 불러오지 못했어요" onRetry={() => void openRoom(roomId)} />
+          </div>
+        ) : (
+          <ChatMessageList
+            roomId={roomId}
+            memberId={memberId}
+            counterpart={detail?.counterpart ?? null}
+            counterpartRead={counterpartRead}
+            room={room}
+            typing={typingId !== null}
+          />
+        )}
+
+        <ChatInput
+          roomId={roomId}
+          disabled={!detail || detail.readOnly}
+          disabledReason={detail?.readOnly ? "거절·취소된 거래의 채팅방이에요. 이전 대화는 계속 볼 수 있어요." : undefined}
+          offline={offline}
+        />
+      </section>
+
+      {detail && (
+        <>
+          <aside aria-label="거래 정보" className="hidden w-[340px] shrink-0 overflow-y-auto border-l border-divider bg-surface xl:block">
+            <h2 className="border-b border-divider px-4 py-3 text-h3">거래 정보</h2>
+            <ChatTradePanel bookingId={detail.bookingId} />
+          </aside>
+          <TradeDrawer open={tradeOpen} onClose={() => setTradeOpen(false)}>
+            <ChatTradePanel bookingId={detail.bookingId} />
+          </TradeDrawer>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** 연결 상태 — 연결됨일 때는 표시하지 않는다 */
+function ConnectionStatus({ state }: { state: ConnectionState }) {
+  if (state === "connected") return null;
+  const label = state === "reconnecting" ? "다시 연결하는 중" : state === "connecting" ? "연결하는 중" : "연결 안 됨";
+  return (
+    <span role="status" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warning-soft px-2.5 py-1 text-caption font-semibold text-warning">
+      {state === "idle" ? <WifiOff size={13} aria-hidden /> : <Spinner size={12} />}
+      <span className="max-sm:sr-only">{label}</span>
+    </span>
+  );
+}
+
+function RoomError({ status, message, onRetry }: { status: number; message: string; onRetry?: () => void }) {
+  const notFound = status === 404;
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-4 bg-bg p-6" data-chat-room>
+      <ErrorState
+        title={notFound ? "채팅방을 찾을 수 없어요" : "채팅방을 불러오지 못했어요"}
+        description={notFound ? "주소가 올바른지, 내가 참여한 거래인지 확인해 주세요." : message}
+        onRetry={notFound ? undefined : onRetry}
+      />
+      <Button href="/chat" variant="outline" size="sm">
+        채팅 목록으로
+      </Button>
+    </div>
+  );
+}

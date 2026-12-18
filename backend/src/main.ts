@@ -6,6 +6,7 @@ import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module.js';
 import { setupSwagger } from './config/swagger/swagger.config.js';
 import { originCheck } from './common/middleware/origin-check.middleware.js';
+import { ChatIoAdapter } from './common/adapter/chat-io.adapter.js';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -23,6 +24,9 @@ async function bootstrap() {
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
     credentials: true,
   });
+
+  // Socket.IO (STEP 7 채팅): 같은 포트의 /socket.io 경로, 프론트 Origin 만 허용
+  app.useWebSocketAdapter(new ChatIoAdapter(app, webOrigins));
 
   // CSRF 대응: 상태 변경 요청의 Origin 검증 (Swagger UI 는 자기 자신 출처)
   app.use(originCheck([...webOrigins, `http://localhost:${port}`]));

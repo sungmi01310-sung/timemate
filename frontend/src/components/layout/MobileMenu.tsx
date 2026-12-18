@@ -8,6 +8,7 @@ import { Avatar, Button } from "@/components/common";
 import { useAuthStore } from "@/store/authStore";
 import { useWallet } from "@/store/walletStore";
 import { useUnreadCount } from "@/store/notificationStore";
+import { useChatStore } from "@/store/chatStore";
 import { MAIN_NAV, MY_NAV, isActive } from "@/lib/nav";
 import { cx } from "@/lib/format";
 
@@ -26,6 +27,7 @@ export function MobileMenu({
   const user = useAuthStore((s) => s.user);
   const wallet = useWallet(user?.id);
   const unread = useUnreadCount();
+  const chatUnread = useChatStore((s) => s.unreadTotal);
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -99,6 +101,11 @@ export function MobileMenu({
               <Link key={href} href={href} className={link(href)} onClick={onClose}>
                 <Icon size={20} />
                 {label}
+                {href === "/chat" && user && chatUnread > 0 && (
+                  <span className="ml-auto rounded-full bg-error px-2 text-caption leading-5 text-white" aria-label={`안 읽은 메시지 ${chatUnread}개`}>
+                    {chatUnread}
+                  </span>
+                )}
               </Link>
             ))}
             <Link href="/notifications" className={link("/notifications")} onClick={onClose}>

@@ -9,6 +9,7 @@ import { Avatar, Button, Dropdown } from "@/components/common";
 import { useAuthStore } from "@/store/authStore";
 import { useWallet } from "@/store/walletStore";
 import { useUnreadCount } from "@/store/notificationStore";
+import { useChatStore } from "@/store/chatStore";
 import { toast } from "@/store/toastStore";
 import { MAIN_NAV, isActive } from "@/lib/nav";
 import { cx } from "@/lib/format";
@@ -35,6 +36,7 @@ function HeaderInner({ pathname }: { pathname: string | null }) {
   const logout = useAuthStore((s) => s.logout);
   const wallet = useWallet(user?.id);
   const unread = useUnreadCount();
+  const chatUnread = useChatStore((s) => s.unreadTotal);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   // 페이지가 바뀌면 모바일 메뉴 닫기 (렌더 중 상태 조정 패턴)
@@ -67,12 +69,14 @@ function HeaderInner({ pathname }: { pathname: string | null }) {
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
+                aria-label={item.href === "/chat" && user && chatUnread > 0 ? `${item.label}, 안 읽은 메시지 ${chatUnread}개` : undefined}
                 className={cx(
                   "relative rounded-sm px-3.5 py-2 font-semibold transition-colors",
                   active ? "text-white" : "text-white/65 hover:bg-white/10 hover:text-white",
                 )}
               >
                 {item.label}
+                {item.href === "/chat" && user && chatUnread > 0 && <UnreadDot count={chatUnread} />}
                 {active && <span className="absolute inset-x-3.5 -bottom-[13px] h-0.5 rounded-full bg-point" aria-hidden />}
               </Link>
             );
@@ -156,5 +160,20 @@ function HeaderInner({ pathname }: { pathname: string | null }) {
 
       <MobileMenu open={mobileOpen} onClose={() => setMobileOpen(false)} pathname={pathname} onLogout={() => void handleLogout()} />
     </header>
+  );
+}
+
+/** 채팅 안 읽은 수 배지 (서버 집계값) */
+export function UnreadDot({ count, className }: { count: number; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cx(
+        "absolute -top-0.5 -right-1 min-w-[18px] rounded-full border-2 border-navy bg-error px-1 text-center text-[10px] leading-[14px] font-bold text-white",
+        className,
+      )}
+    >
+      {count > 99 ? "99+" : count}
+    </span>
   );
 }

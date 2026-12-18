@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { StoreHydrator } from "@/store/StoreHydrator";
+import { ChatConnection } from "@/components/chat/ChatConnection";
 import { Toaster } from "@/components/common";
 import "./globals.css";
 
@@ -15,6 +16,8 @@ export const viewport: Viewport = {
   themeColor: "#1D2129",
   width: "device-width",
   initialScale: 1,
+  // 모바일 키보드가 열리면 레이아웃 높이를 줄인다 → 채팅 입력창이 키보드 위에 남는다
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -30,6 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <StoreHydrator />
+        <ChatConnection />
         {children}
         <Toaster />
       </body>

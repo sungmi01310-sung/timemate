@@ -133,16 +133,17 @@ export class JwtTokenService {
     return true;
   }
 
-  /** 로그아웃: Access Token 을 남은 만료시간 동안 블랙리스트에 등록 */
-  async blacklistAccessToken(token: string | undefined) {
-    if (!token) return;
+  /** 로그아웃: Access Token 을 남은 만료시간 동안 블랙리스트에 등록. 등록한 토큰의 클레임을 반환 */
+  async blacklistAccessToken(token: string | undefined): Promise<AccessTokenClaims | null> {
+    if (!token) return null;
     let claims: AccessTokenClaims;
     try {
       claims = await this.verifyAccessToken(token);
     } catch {
-      return; // 이미 만료·위조된 토큰은 등록할 필요 없음
+      return null; // 이미 만료·위조된 토큰은 등록할 필요 없음
     }
     await this.redisService.addToBlacklist(claims.jti, this.getRemainingSeconds(claims.exp));
+    return claims;
   }
 
   /** 토큰 남은 시간(초) — 학원 getTokenExpiresIn 과 같은 계산 */

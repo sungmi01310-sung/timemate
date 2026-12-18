@@ -12,6 +12,7 @@ import { useAsync } from "@/lib/useAsync";
 import { useNow } from "@/lib/useNow";
 import { cx } from "@/lib/format";
 import { TradeActions } from "./TradeActions";
+import { ChatLinkButton } from "@/components/chat/ChatLinkButton";
 
 /** 거래 상세 — /my/trades/[id] (신청자·제공자만 조회 가능, 그 외는 서버가 404) */
 export function TradeDetail() {
@@ -128,7 +129,10 @@ export function TradeSummary({ booking: b, onChanged }: { booking: BookingDetail
         )}
       </dl>
 
-      <TradeActions booking={b} onDone={onChanged} />
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <ChatLinkButton bookingId={b.id} />
+        <TradeActions booking={b} onDone={onChanged} />
+      </div>
     </Card>
   );
 }

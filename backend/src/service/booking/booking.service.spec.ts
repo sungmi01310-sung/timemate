@@ -20,7 +20,7 @@ function setup() {
     findDetail: vi.fn(),
   };
   const talentRepo = { findDetailById: vi.fn().mockResolvedValue(talent), findBusyIntervals: vi.fn().mockResolvedValue([]) };
-  const service = new BookingService(bookingRepo as never, talentRepo as never, { toPublicUrl: (v: unknown) => v } as never);
+  const service = new BookingService(bookingRepo as never, talentRepo as never, { toPublicUrl: (v: unknown) => v } as never, { emit: vi.fn() } as never);
   vi.spyOn(service, 'toDetail').mockReturnValue({} as never);
   vi.spyOn(service, 'detail').mockResolvedValue({} as never);
   return { service, bookingRepo, talentRepo };

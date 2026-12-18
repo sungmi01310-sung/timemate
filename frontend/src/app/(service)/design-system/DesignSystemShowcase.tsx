@@ -53,6 +53,7 @@ import { getHealth } from "@/lib/api/health";
 import { API_BASE_URL, USE_MOCK } from "@/lib/api/client";
 import { cx } from "@/lib/format";
 import { CATEGORIES, type Post, type TradeStatus } from "@/types";
+import type { PostSummary } from "@/lib/community/types";
 import { ME_ID, mockMessages, mockPosts, mockReviews, mockTalents, mockUsers } from "@/mocks/data";
 
 const userById = (id: string) => mockUsers.find((u) => u.id === id)!;
@@ -161,7 +162,7 @@ export function DesignSystemShowcase() {
   const [page, setPage] = useState(3);
   const [date, setDate] = useState<DateKey | null>(null);
   const [liked, setLiked] = useState<string[]>([]);
-  const [posts, setPosts] = useState<Post[]>(mockPosts);
+  const [posts, setPosts] = useState<PostSummary[]>(() => mockPosts.map(toPostSummary));
 
   /* 오버레이 · 로딩 */
   const [modalOpen, setModalOpen] = useState(false);
@@ -680,9 +681,8 @@ export function DesignSystemShowcase() {
               <PostCard
                 key={p.id}
                 post={p}
-                author={userById(p.authorId)}
-                onToggleLike={(id) => setPosts((ps) => ps.map((x) => (x.id === id ? { ...x, liked: !x.liked, likeCount: x.likeCount + (x.liked ? -1 : 1) } : x)))}
-                onToggleSave={(id) => setPosts((ps) => ps.map((x) => (x.id === id ? { ...x, saved: !x.saved } : x)))}
+                onToggleLike={(t) => setPosts((ps) => ps.map((x) => (x.id === t.id ? { ...x, liked: !x.liked, likeCount: x.likeCount + (x.liked ? -1 : 1) } : x)))}
+                onToggleBookmark={(t) => setPosts((ps) => ps.map((x) => (x.id === t.id ? { ...x, bookmarked: !x.bookmarked } : x)))}
               />
             ))}
           </div>
@@ -776,4 +776,28 @@ export function DesignSystemShowcase() {
       </Section>
     </div>
   );
+}
+
+/** 데모용: mock 게시글 → 커뮤니티 API 응답 모양 (실제 화면은 API 응답을 그대로 사용) */
+function toPostSummary(p: Post, i: number): PostSummary {
+  const author = userById(p.authorId);
+  return {
+    id: i + 1,
+    category: p.category === "review" ? "REVIEW" : p.category === "question" ? "QUESTION" : p.category === "talent" ? "TALENT" : "FREE",
+    title: p.title,
+    excerpt: p.content,
+    thumbnailUrl: p.images[0] ?? null,
+    imageCount: p.images.length,
+    tags: ["후기", "기타"],
+    viewCount: 128,
+    likeCount: p.likeCount,
+    commentCount: p.commentCount,
+    author: { id: 1, nickname: author.nickname, profileImageUrl: author.avatarUrl ?? null },
+    verifiedTrade: p.category === "review" ? { talentTitle: "영어 프리토킹 1:1", talentCategory: "language" } : null,
+    liked: p.liked,
+    bookmarked: p.saved,
+    edited: false,
+    createdAt: p.createdAt,
+    updatedAt: p.createdAt,
+  };
 }
