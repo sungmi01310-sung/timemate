@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { WalletService } from './wallet.service.js';
 import { LEDGER_FILTER, STATISTICS_RANGES } from '../../config/coin.constants.js';
 import { addDays, kstDateTimeToUtc, toKstIso, toKstParts, todayKst } from '../../common/util/kst-time.util.js';
+import { displayNickname } from '../../common/util/display-name.util.js';
 import type { WalletHistoryQuery, WalletStatisticsQuery } from '../../domain/dto/wallet.dto.js';
 import type {
   LedgerPageResponse,
@@ -12,7 +13,7 @@ import type {
   WalletSummaryResponse,
 } from '../../domain/response/wallet.response.js';
 
-const MEMBER = { select: { id: true, memberNickname: true } } as const;
+const MEMBER = { select: { id: true, memberNickname: true, memberStatus: true } } as const;
 
 /** 정산 원장의 코인 수 (적립: +available, 사용: -locked) */
 const earnedOf = (r: { type: LedgerType; availableDelta: number }) => (r.type === LedgerType.SETTLE_EARN ? r.availableDelta : 0);
@@ -84,7 +85,7 @@ export class WalletQueryService {
           bookingId: r.bookingId,
           talentTitle: b?.talentTitle ?? null,
           bookingStatus: b?.status ?? null,
-          counterpart: other ? { id: other.id, nickname: other.memberNickname } : null,
+          counterpart: other ? { id: other.id, nickname: displayNickname(other) } : null,
           createdAt: toKstIso(r.createdAt),
         };
       }),

@@ -5,7 +5,7 @@ import { ACTIVE_BOOKING_STATUSES } from '../../config/booking.constants.js';
 
 /** 목록 카드에 필요한 관계 */
 export const TALENT_SUMMARY_INCLUDE = {
-  provider: { select: { id: true, memberNickname: true, memberProfile: true, memberIntroduction: true } },
+  provider: { select: { id: true, memberNickname: true, memberProfile: true, memberIntroduction: true, preference: { select: { profileVisibility: true } } } },
   _count: { select: { bookings: true } },
 } satisfies Prisma.TalentInclude;
 
@@ -26,7 +26,7 @@ export interface AvailabilityRow {
 }
 
 /** 공개 목록에 노출되는 재능 = ACTIVE 재능 + 활동 중인 회원 */
-const PUBLIC_WHERE = {
+export const PUBLIC_TALENT_WHERE = {
   status: TalentStatus.ACTIVE,
   provider: { memberStatus: MemberStatus.ACTIVE },
 } satisfies Prisma.TalentWhereInput;
@@ -86,12 +86,16 @@ export class TalentRepository {
     return this.prisma.talent.update({ where: { id }, data: { imageUrl }, include: TALENT_DETAIL_INCLUDE });
   }
 
+  setStatus(id: number, status: TalentStatus) {
+    return this.prisma.talent.update({ where: { id }, data: { status }, include: TALENT_DETAIL_INCLUDE });
+  }
+
   deactivate(id: number) {
     return this.prisma.talent.update({ where: { id }, data: { status: TalentStatus.INACTIVE } });
   }
 
   async search(where: Prisma.TalentWhereInput, orderBy: Prisma.TalentOrderByWithRelationInput[], skip: number, take: number) {
-    const fullWhere = { AND: [PUBLIC_WHERE, where] };
+    const fullWhere = { AND: [PUBLIC_TALENT_WHERE, where] };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.talent.findMany({ where: fullWhere, orderBy, skip, take, include: TALENT_SUMMARY_INCLUDE }),
       this.prisma.talent.count({ where: fullWhere }),
@@ -100,7 +104,7 @@ export class TalentRepository {
   }
 
   findByIds(ids: number[]) {
-    return this.prisma.talent.findMany({ where: { AND: [PUBLIC_WHERE, { id: { in: ids } }] }, include: TALENT_SUMMARY_INCLUDE });
+    return this.prisma.talent.findMany({ where: { AND: [PUBLIC_TALENT_WHERE, { id: { in: ids } }] }, include: TALENT_SUMMARY_INCLUDE });
   }
 
   /** 내 재능 (비활성 포함) */
@@ -114,7 +118,7 @@ export class TalentRepository {
 
   async findRegions() {
     const rows = await this.prisma.talent.findMany({
-      where: { ...PUBLIC_WHERE, location: { not: null } },
+      where: { ...PUBLIC_TALENT_WHERE, location: { not: null } },
       distinct: ['location'],
       select: { location: true },
       orderBy: { location: 'asc' },

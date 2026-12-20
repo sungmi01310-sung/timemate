@@ -25,6 +25,12 @@
 - 이벤트마다 서버가 `exp` 를 확인한다. 만료면 ack `AUTH_EXPIRED` + `chat:error` 후 연결을 끊는다.
   → 클라이언트는 `POST /api/auth/refresh`(쿠키 재발급) 1회 후 재연결. 실패하면 로그아웃 상태로 정리.
 - 로그아웃하면 **그 토큰(jti)으로 연결된 소켓만** 끊는다 (`SessionEvents` → `ChatGateway.disconnectToken`). 다른 기기·브라우저 세션은 유지.
+- **STEP 10 — 회원 단위 무효화** (`SessionEvents.emitRevokeAll` → `ChatGateway.disconnectMember`): 비밀번호 변경·다른 기기 로그아웃·회원 탈퇴 시
+  Redis `revoked-before:{memberId}`(epoch ms, TTL = Access 수명)를 기록하고 그 회원의 소켓을 모두 끊는다.
+  - 비밀번호 변경·다른 기기 로그아웃 → `AUTH_EXPIRED`. 요청한 기기는 Refresh 세션이 그대로라 refresh 1회 후 재연결되고, 다른 기기는 Refresh 세션이 지워져 로그아웃된다.
+    (요청한 기기의 Refresh 를 교체하지 않는 이유: 끊긴 소켓의 refresh 가 HTTP 응답보다 먼저 도착하면 재사용 감지로 이 기기까지 로그아웃되기 때문)
+  - 회원 탈퇴 → `UNAUTHENTICATED` (재연결하지 않음)
+  - 이후 소켓 연결·이벤트에서 Access Token 의 발급 시각(`iatMs`, 없으면 `iat`×1000)이 기준보다 이르면 `AUTH_EXPIRED`
 
 ## 2. ack 형식
 
@@ -75,6 +81,19 @@ type ChatAck<T> = { ok: true; data: T } | { ok: false; code: ChatErrorCode; mess
 | `chat:error` | 해당 소켓 | `{ code, message }` | 토큰 만료·로그아웃으로 끊기 직전 |
 
 `trade:updated.event`: `booking.requested` · `booking.accepted` · `booking.rejected` · `trade.confirmed` · `trade.completionRequested` · `trade.completed` · `trade.cancelled` · `trade.disputed`
+
+### 마이페이지 실시간 갱신 (STEP 10)
+
+새 이벤트는 없다. 기존 이벤트를 `useMyRealtime`(lib/my/realtime.ts)이 구독해 **화면을 비우지 않고 REST 로 다시 조회**한다 (400ms 디바운스, 재연결(`connect`) 시에도 1회 재조회 → 끊긴 동안 놓친 변경 복구).
+
+| 화면 | 구독 이벤트 | 다시 조회하는 API |
+|---|---|---|
+| 대시보드 `/my` | `trade:updated` · `wallet:updated` · `group:updated` · `challenge:updated` | `/members/me/dashboard`, `/members/me/activity-summary` |
+| 캘린더 `/my/calendar` | 위와 같음 | `/calendar/me` |
+| 거래 관리 `/my/trades` | `trade:updated` | `/bookings/all` |
+| Time Coin `/my/coin` | `wallet:updated` · `trade:updated` | `/wallet/me/summary`, `/statistics`, `/history` |
+
+재조회가 실패하면 이전 데이터를 유지하고 "최신 정보(목록·일정)를 불러오지 못했어요" 안내만 띄운다 (실패를 성공처럼 보이지 않게).
 
 ## 5. 시스템 메시지 (거래 알림)
 
@@ -178,7 +197,7 @@ server {
 
 - **이미지 첨부**: 파일 저장소(S3 등)를 도입하지 않아 제공하지 않는다. 첨부 버튼 없음.
 - 예약 전 문의 채팅: 채팅은 예약에 연결된 방만 있다.
-- 메시지 수정·삭제, 신고, 차단, 푸시 알림(STEP 11 알림 센터).
+- 메시지 수정·삭제, 신고, 차단. (STEP 11: 서비스 내부 알림 센터·실시간 알림은 구현, 브라우저 푸시·이메일·SMS 는 미연동)
 
 ---
 
@@ -224,3 +243,40 @@ server {
 | 개인정보 | 이벤트에 이메일·거래 id·신청 메시지 없음. 모임·챌린지 이벤트는 id 만 |
 | 방 남용 | 연결당 게시글 방 1개, 볼 수 있는 글만 입장 |
 | Time Coin | 커뮤니티 활동은 코인을 지급·차감하지 않는다 (WalletModule·TradeService 미사용) |
+
+---
+
+# 알림 실시간 이벤트 (STEP 11)
+
+새 연결을 만들지 않는다. 채팅과 같은 소켓 연결·쿠키 인증을 쓰고, ChatGateway 가 연결 때 넣어 준 **`user:{memberId}` 방**으로만 보낸다.
+방 이름은 서버가 토큰에서 꺼낸 memberId 로만 만들어지므로 다른 회원의 알림을 받을 수 없다. 클라이언트 → 서버 알림 이벤트는 없다 (보내도 무시).
+
+알림의 원본은 MySQL `tbl_notification`. **DB 저장(또는 읽음·삭제)이 끝난 뒤에만** 아래 이벤트를 보낸다.
+
+| 이벤트 | payload | 언제 |
+|---|---|---|
+| `notification:new` | `{ notification: NotificationResponse, unreadCount }` | 새 알림 저장 후 |
+| `notification:read` | `{ id, unreadCount }` | 한 건 읽음 (다른 탭·기기 동기화) |
+| `notification:read-all` | `{ unreadCount }` | 모두 읽음 |
+| `notification:deleted` | `{ id, unreadCount }` | 삭제(숨김) |
+| `notification:unread-count` | `{ unreadCount }` | 위 4가지 뒤에 항상 함께 → 헤더 배지 |
+
+## 누락 복구
+
+- 전달이 실패해도 알림은 DB 에 있다. 클라이언트(`NotificationConnection`)는 소켓 `connect`(재연결 포함) 때마다 `GET /api/notifications/unread-count` 로 배지를 다시 맞추고, 알림 센터는 `GET /api/notifications` 로 다시 조회한다.
+- 서버 쪽: 거래 이벤트 처리 중 서버가 멈췄을 때를 대비해 스케줄러가 5분마다 최근 24시간의 거래 상태 이력을 다시 훑는다 (`history:{id}` 키로 중복 없이).
+
+## 알림이 만들어지는 곳 (이벤트 → 알림)
+
+| 출처 | 받는 사람 | 중복 방지 키 (`recipientId` + `eventKey` UNIQUE) |
+|---|---|---|
+| 거래 이벤트(TradeEvents, 커밋 후) → 상태 이력 1행 | 행동한 사람을 뺀 거래 당사자 | `history:{이력 id}` (반환은 `history:{id}:refund`) |
+| 채팅 메시지 저장 후 (ChatGateway) | 그 방을 **보고 있지 않은** 상대 | `chat:{roomId}:after:{상대가 마지막으로 읽은 메시지 id}` → 연속 메시지는 1건 |
+| 댓글·답글 (`comment.created`) | 글쓴이 · 원댓글 작성자 (본인 제외) | `comment:{commentId}` |
+| 좋아요 (`notify.postLiked`) | 글쓴이 (본인 제외) | `like:{postId}:{likerId}` |
+| 모임 신청·승인·거절·마감·종료 (`notify.group`) | 모임장 / 신청자 / 참여자 | `group-member:{참여행 id}:{상태}:{변경 시각}`, `group:{id}:close` |
+| 챌린지 인증 (`challenge.updated`) | 목표를 채운 **본인** (자기 알림 예외) | `challenge:{id}:goal` |
+| 스케줄러 | 확정 예약 당사자 / 챌린지 참여자 | `reminder:{bookingId}:24h|1h:{시작시각}`, `challenge:{id}:start|end|remind:{날짜}` |
+| 비밀번호 변경 · 다른 기기 로그아웃 | 본인 (계정 보안 — 끌 수 없음) | `security:{종류}:{시각}` |
+
+알림 생성 실패는 로그만 남기고 호출한 쪽에 예외를 던지지 않는다 → 이미 완료된 거래·메시지가 되돌려지지 않는다.

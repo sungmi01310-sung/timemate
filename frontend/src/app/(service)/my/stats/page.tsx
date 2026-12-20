@@ -1,7 +1,13 @@
-import { ComingSoon } from "@/components/layout/ComingSoon";
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import { StatsPage } from "@/components/stats/StatsPage";
 
-export const metadata = { title: "가계부·통계" };
+export const metadata: Metadata = { title: "성장 통계" };
 
 export default function Page() {
-  return <ComingSoon contained={false} title="가계부·통계" step={11} />;
+  return (
+    <Suspense fallback={<div className="min-h-[40vh]" aria-busy="true" />}>
+      <StatsPage />
+    </Suspense>
+  );
 }

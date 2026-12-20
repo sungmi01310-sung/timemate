@@ -50,5 +50,6 @@ import { ReportService } from '../../service/community/report.service.js';
     ReportRepository,
     ReportService,
   ],
+  exports: [CommunityEvents], // STEP 11 — 알림 모듈이 구독
 })
 export class CommunityModule {}

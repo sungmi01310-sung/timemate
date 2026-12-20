@@ -81,4 +81,5 @@ export const joinChallenge = (id: number) => send<ChallengeDetail>("POST", `/com
 export const withdrawChallenge = (id: number) => send<ChallengeDetail>("DELETE", `/community/challenges/${id}/join`);
 export const checkInChallenge = (id: number, content: string, imageId?: number) =>
   send<{ checkIn: CheckIn; progress: ChallengeProgress }>("POST", `/community/challenges/${id}/check-ins`, imageId ? { content, imageId } : { content });
-export const getMyChallenges = (page = 1, pageSize = 10) => get<Page<ChallengeSummary & { checkInCount: number; percent: number }>>(`/community/me/challenges?page=${page}&pageSize=${pageSize}`);
+export const getMyChallenges = (page = 1, pageSize = 10, state?: "ONGOING" | "ENDED") =>
+  get<Page<ChallengeSummary & { checkInCount: number; percent: number }>>(`/community/me/challenges?page=${page}&pageSize=${pageSize}${state ? `&state=${state}` : ""}`);

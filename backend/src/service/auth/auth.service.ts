@@ -7,11 +7,18 @@ import { MemberService } from '../member/member.service.js';
 import { RedisService } from '../redis/redis.service.js';
 import { SessionEvents } from './session.events.js';
 import { MemberRepository } from '../../repository/member/member.repository.js';
-import type { RegisterDTO, ResetPasswordDTO } from '../../domain/dto/auth.dto.js';
+import type { ChangePasswordDTO, RegisterDTO, ResetPasswordDTO } from '../../domain/dto/auth.dto.js';
 import type { MemberResponse } from '../../domain/response/member.response.js';
-import type { JwtPayload } from '../../type/auth.type.js';
+import type { AuthMember, JwtPayload, RefreshTokenClaims } from '../../type/auth.type.js';
 import { INVALID_CREDENTIALS_MESSAGE, TERMS_VERSION } from '../../config/auth.constants.js';
 import { generateSecureToken, sha256 } from '../../common/util/token.util.js';
+import { NotificationTriggers } from '../notification/notification-triggers.service.js';
+
+/** 현재 기기의 Refresh 세션은 그대로 두고 Access Token 만 새로 발급한 결과 (STEP 10) */
+export interface AccessOnlyToken {
+  accessToken: string;
+  accessTtl: number;
+}
 
 export interface LoginTokens {
   accessToken: string;
@@ -44,6 +51,7 @@ export class AuthService {
     private readonly redisService: RedisService,
     config: ConfigService,
     private readonly sessionEvents: SessionEvents,
+    private readonly notificationTriggers: NotificationTriggers,
   ) {
     this.maxLoginAttempts = Number(config.get('LOGIN_MAX_ATTEMPTS', 5));
     this.loginLockSeconds = Number(config.get('LOGIN_LOCK_SECONDS', 900));
@@ -214,6 +222,94 @@ export class AuthService {
     const hashed = await this.hashPassword(dto.newPassword);
     await this.memberRepository.updateLocalPassword(memberId, hashed);
     await this.redisService.deleteAllRefreshSessions(memberId);
+  }
+
+  /* ── 계정 보안 (STEP 10) ─────────────────────────────── */
+
+  /**
+   * 로그인한 상태에서 비밀번호 변경
+   * 1) 현재 비밀번호 확인 (실패 15분 5회 제한)  2) 새 비밀번호 해시 저장
+   * 3) 지금 기기를 뺀 Refresh 세션 삭제 + 이 시각 이전 Access Token 전부 무효 + 소켓 끊기
+   * 4) 지금 기기에는 새 Access Token 만 발급한다 (Refresh 는 교체하지 않음)
+   *    — 끊긴 소켓이 응답보다 먼저 refresh 를 시도해도 기존 Refresh 로 성공하도록 (교체하면 재사용 감지로 로그아웃됨)
+   *    현재 기기의 Refresh 세션을 확인할 수 없으면 모든 세션을 지우고 새로 로그인시킨다.
+   */
+  async changePassword(member: AuthMember, dto: ChangePasswordDTO, refreshToken: string | undefined): Promise<LoginTokens | AccessOnlyToken> {
+    if (dto.newPassword !== dto.newPasswordConfirm) throw new BadRequestException('새 비밀번호가 일치하지 않습니다.');
+    const hash = await this.memberRepository.findLocalPasswordById(member.id);
+    if (!hash) throw new BadRequestException('소셜 로그인 계정은 비밀번호를 변경할 수 없어요.');
+    await this.assertPassword(member.id, dto.currentPassword, hash, '현재 비밀번호가 올바르지 않습니다.');
+    if (await this.comparePassword(dto.newPassword, hash)) throw new BadRequestException('현재 비밀번호와 다른 비밀번호를 입력해 주세요.');
+
+    await this.memberRepository.updateLocalPassword(member.id, await this.hashPassword(dto.newPassword));
+    const current = await this.currentSession(member.id, refreshToken);
+    if (current) {
+      await this.redisService.deleteOtherRefreshSessions(member.id, current.sid);
+      await this.revokeIssuedTokens(member.id, 'PASSWORD_CHANGED');
+      this.notificationTriggers.securityAlert(member.id, 'PASSWORD_CHANGED');
+      return this.accessOnly(member.id);
+    }
+    await this.redisService.deleteAllRefreshSessions(member.id);
+    await this.revokeIssuedTokens(member.id, 'PASSWORD_CHANGED');
+    this.notificationTriggers.securityAlert(member.id, 'PASSWORD_CHANGED');
+    return this.login(await this.payloadOf(member.id), false);
+  }
+
+  /** 현재 기기만 남기고 다른 기기 모두 로그아웃 — 현재 Refresh 세션은 유지, 새 Access 만 발급 (이유는 changePassword 참고) */
+  async logoutOtherDevices(member: AuthMember, refreshToken: string | undefined): Promise<AccessOnlyToken> {
+    const current = await this.currentSession(member.id, refreshToken);
+    if (!current) throw new UnauthorizedException('로그인이 만료되었습니다. 다시 로그인해 주세요.');
+    await this.redisService.deleteOtherRefreshSessions(member.id, current.sid);
+    await this.revokeIssuedTokens(member.id, 'OTHER_DEVICES');
+    this.notificationTriggers.securityAlert(member.id, 'OTHER_DEVICES_SIGNED_OUT');
+    return this.accessOnly(member.id);
+  }
+
+  /** 요청한 기기의 Refresh 세션 — 서명·회원·Redis 저장 해시까지 맞아야 인정 */
+  private async currentSession(memberId: number, refreshToken: string | undefined) {
+    const claims = await this.refreshClaims(refreshToken);
+    if (!claims || claims.id !== memberId) return null;
+    const stored = await this.redisService.getRefreshSession(memberId, claims.sid);
+    return stored && stored === sha256(refreshToken!) ? claims : null;
+  }
+
+  /** revokeIssuedTokens 이후에 호출해야 새 토큰의 발급 시각이 무효 기준보다 늦다 */
+  private async accessOnly(memberId: number): Promise<AccessOnlyToken> {
+    return { accessToken: await this.jwtTokenService.generateAccessToken(await this.payloadOf(memberId)), accessTtl: this.jwtTokenService.accessTtl };
+  }
+
+  /** 이 시각 이전에 발급된 Access Token 거부 + 그 회원의 소켓 끊기 (탈퇴에서도 사용) */
+  async revokeIssuedTokens(memberId: number, reason: 'PASSWORD_CHANGED' | 'OTHER_DEVICES' | 'WITHDRAWN') {
+    await this.redisService.revokeTokensIssuedBefore(memberId, Date.now(), this.jwtTokenService.accessTtl);
+    this.sessionEvents.emitRevokeAll({ memberId, reason });
+  }
+
+  /** 본인 확인용 비밀번호 비교 — 실패 횟수 제한 (비밀번호 변경·탈퇴 공용) */
+  async assertPassword(memberId: number, password: string, hash: string, message: string) {
+    const key = `pw-confirm:${memberId}`;
+    if ((await this.redisService.getCount(key)) >= this.maxLoginAttempts) {
+      throw new HttpException('비밀번호 확인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    if (!(await this.comparePassword(password ?? '', hash))) {
+      await this.redisService.increment(key, this.loginLockSeconds);
+      throw new BadRequestException(message);
+    }
+    await this.redisService.resetCount(key);
+  }
+
+  private async refreshClaims(token: string | undefined): Promise<RefreshTokenClaims | null> {
+    if (!token) return null;
+    try {
+      return await this.jwtTokenService.verifyRefreshToken(token);
+    } catch {
+      return null;
+    }
+  }
+
+  private async payloadOf(memberId: number): Promise<JwtPayload> {
+    const m = await this.memberRepository.findStatusById(memberId);
+    if (!m || m.memberStatus !== MemberStatus.ACTIVE) throw new UnauthorizedException('사용할 수 없는 계정입니다.');
+    return { id: m.id, memberEmail: m.memberEmail, memberProvider: 'LOCAL', memberRole: m.memberRole };
   }
 
   private async assertRate(key: string, limit: number, windowSeconds: number) {

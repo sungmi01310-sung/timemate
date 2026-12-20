@@ -47,14 +47,13 @@ import {
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useAuthStore } from "@/store/authStore";
 import { useWallet } from "@/store/walletStore";
-import { useNotificationStore } from "@/store/notificationStore";
 import { toast } from "@/store/toastStore";
 import { getHealth } from "@/lib/api/health";
 import { API_BASE_URL, USE_MOCK } from "@/lib/api/client";
 import { cx } from "@/lib/format";
 import { CATEGORIES, type Post, type TradeStatus } from "@/types";
 import type { PostSummary } from "@/lib/community/types";
-import { ME_ID, mockMessages, mockPosts, mockReviews, mockTalents, mockUsers } from "@/mocks/data";
+import { ME_ID, mockMessages, mockNotifications, mockPosts, mockReviews, mockTalents, mockUsers } from "@/mocks/data";
 
 const userById = (id: string) => mockUsers.find((u) => u.id === id)!;
 
@@ -174,10 +173,11 @@ export function DesignSystemShowcase() {
   const wallet = useWallet(user?.id);
 
   /* 알림 */
-  const notifications = useNotificationStore((s) => s.items);
-  const markRead = useNotificationStore((s) => s.markRead);
-  const removeNoti = useNotificationStore((s) => s.remove);
-  const markAllRead = useNotificationStore((s) => s.markAllRead);
+  /* 알림 (디자인 시스템 미리보기 — 예시 데이터만 화면 안에서 바꾼다. 실제 알림은 /notifications) */
+  const [notifications, setNotifications] = useState(mockNotifications);
+  const markRead = (id: string) => setNotifications((l) => l.map((n) => (n.id === id ? { ...n, read: true } : n)));
+  const removeNoti = (id: string) => setNotifications((l) => l.filter((n) => n.id !== id));
+  const markAllRead = () => setNotifications((l) => l.map((n) => ({ ...n, read: true })));
 
   /* API */
   const [health, setHealth] = useState("확인 전");

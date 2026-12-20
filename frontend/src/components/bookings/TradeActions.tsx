@@ -15,7 +15,7 @@ import { cx } from "@/lib/format";
 type Kind = "accept" | "reject" | "cancel" | "confirm" | "complete" | "dispute";
 
 /**
- * 거래 버튼 + 확인 모달 — 신청 관리 목록과 거래 상세에서 함께 사용
+ * 거래 버튼 + 확인 모달 — 거래 관리 목록과 거래 상세에서 함께 사용
  *
  * - 버튼은 서버가 준 actions 로만 보여준다.
  * - 처리 결과는 서버 응답(message)으로 안내하고, 성공·실패 모두 onDone() 으로 최신 상태를 다시 불러온다.

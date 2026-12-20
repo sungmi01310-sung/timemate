@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, type ComponentProps, type ReactNode } from "react";
 import { AlertCircle, ChevronRight, Star } from "lucide-react";
 import { cx } from "@/lib/format";
+import { assetUrl } from "@/lib/api/client";
 import { Button } from "./Button";
 
 /* ── Badge ─────────────────────────────────────────────── */
@@ -43,7 +44,7 @@ export function Avatar({ name, src, size = 40, className }: { name: string; src?
     >
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" className="size-full object-cover" />
+        <img src={assetUrl(src)} alt="" className="size-full object-cover" />
       ) : (
         name.slice(0, 1).toUpperCase()
       )}

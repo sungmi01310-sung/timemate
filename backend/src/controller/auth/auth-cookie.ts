@@ -1,6 +1,6 @@
 import type { CookieOptions, Response } from 'express';
 import { ACCESS_TOKEN_COOKIE, REFRESH_COOKIE_PATH, REFRESH_TOKEN_COOKIE } from '../../config/auth.constants.js';
-import type { LoginTokens } from '../../service/auth/auth.service.js';
+import type { AccessOnlyToken, LoginTokens } from '../../service/auth/auth.service.js';
 
 /**
  * 인증 쿠키 정책
@@ -19,6 +19,11 @@ export function setAuthCookies(res: Response, tokens: LoginTokens, secure: boole
     path: REFRESH_COOKIE_PATH,
     ...(tokens.remember ? { maxAge: tokens.refreshTtl * 1000 } : {}),
   });
+}
+
+/** Access 쿠키만 교체 (Refresh 쿠키는 그대로) — 비밀번호 변경·다른 기기 로그아웃 (STEP 10) */
+export function setAccessCookie(res: Response, token: AccessOnlyToken, secure: boolean) {
+  res.cookie(ACCESS_TOKEN_COOKIE, token.accessToken, { ...base(secure), path: '/', maxAge: token.accessTtl * 1000 });
 }
 
 export function clearAuthCookies(res: Response, secure: boolean) {

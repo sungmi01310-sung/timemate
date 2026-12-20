@@ -13,6 +13,7 @@ import { TalentSection } from "./TalentSection";
 import { HowItWorks } from "./HowItWorks";
 import { RecentActivity } from "./RecentActivity";
 import { BottomCta } from "./BottomCta";
+import { PublicStats } from "./PublicStats";
 
 type PopularFilter = "all" | CategoryId;
 
@@ -37,6 +38,8 @@ export function HomePage() {
       <HomeHero />
 
       <div className="page-container flex flex-col gap-14 py-12 md:gap-20 md:py-16">
+        <PublicStats />
+
         <div className="grid grid-cols-1 items-stretch gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-8">
           <CoinSection />
           <CategorySection />

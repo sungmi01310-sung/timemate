@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Bookmark, Flag, MessageCircle, PenLine, Users } from "lucide-react";
+import { Flag, MessageCircle, PenLine, Trophy, UserPlus, Users } from "lucide-react";
 import { Badge, Button, EmptyState, ErrorState, LoadingRegion, Pagination, RelativeTime, Skeleton, Tabs } from "@/components/common";
 import { PostCard } from "@/components/domain";
-import { getMyBookmarks, getMyComments, getMyPosts } from "@/lib/api/community";
+import { getMyComments, getMyPosts } from "@/lib/api/community";
 import { getMyChallenges, PHASE_LABEL } from "@/lib/community/challenges";
 import { getMyGroups, GROUP_STATUS_LABEL, type MyGroupStatus } from "@/lib/community/groups";
 import { useAsync } from "@/lib/useAsync";
@@ -14,10 +15,11 @@ import { PHASE_TONE } from "./ChallengeCard";
 
 const TABS = [
   { value: "posts", label: "내 글" },
-  { value: "comments", label: "댓글" },
-  { value: "bookmarks", label: "북마크" },
-  { value: "groups", label: "모임" },
-  { value: "challenges", label: "챌린지" },
+  { value: "comments", label: "내 댓글" },
+  { value: "owned", label: "만든 모임" },
+  { value: "groups", label: "참여 모임" },
+  { value: "challenges", label: "참여 챌린지" },
+  { value: "done", label: "완료 챌린지" },
 ] as const;
 type Tab = (typeof TABS)[number]["value"];
 const PAGE_SIZE = 10;
@@ -25,7 +27,8 @@ const PAGE_SIZE = 10;
 const MY_GROUP_LABEL: Record<MyGroupStatus, string> = { OWNER: "모임장", APPROVED: "참여 중", PENDING: "승인 대기", REJECTED: "거절됨", WITHDRAWN: "나감", NONE: "" };
 
 /**
- * 내 활동 (독립 컴포넌트) — 내 글 · 댓글 · 북마크 · 모임 · 챌린지
+ * 커뮤니티 활동 (STEP 10) — 내 글 · 내 댓글 · 만든 모임 · 참여 모임 · 참여 챌린지 · 완료 챌린지
+ * 북마크한 글은 마이페이지 "저장한 콘텐츠"(/my/bookmarks)로 옮겼다 (예전 ?tab=bookmarks 링크는 그쪽으로 보낸다).
  * 모두 로그인 회원 본인 것만 서버가 돌려준다 (/community/me/*). 탭·페이지는 URL 쿼리에 남긴다.
  */
 export function MyActivity() {
@@ -37,6 +40,10 @@ export function MyActivity() {
   const pageNum = Number(sp.get("page"));
   const page = Number.isInteger(pageNum) && pageNum > 1 ? pageNum : 1;
 
+  useEffect(() => {
+    if (t === "bookmarks") router.replace("/my/bookmarks?tab=posts");
+  }, [t, router]);
+
   const go = (next: { tab?: Tab; page?: number }) => {
     const s = new URLSearchParams();
     const nt = next.tab ?? tab;
@@ -47,15 +54,16 @@ export function MyActivity() {
 
   return (
     <div>
-      <h1 className="text-h1">내 활동</h1>
-      <p className="mt-1 mb-5 text-body-sm text-fg-muted">커뮤니티에서 내가 남긴 글과 참여 중인 모임·챌린지를 모아 봐요.</p>
+      <h1 className="text-h1">커뮤니티 활동</h1>
+      <p className="mt-1 mb-5 text-body-sm text-fg-muted">내가 남긴 글과 함께한 모임·챌린지를 한곳에서 돌아봐요.</p>
       <Tabs<Tab> ariaLabel="내 활동 구분" items={TABS.map((x) => ({ value: x.value, label: x.label }))} value={tab} onChange={(v) => go({ tab: v })} />
       <div className="mt-4">
         {tab === "posts" && <PostList key={`p${page}`} load={() => getMyPosts(page, PAGE_SIZE)} empty={{ icon: <PenLine size={24} />, title: "아직 쓴 글이 없어요", action: "/community/write", actionLabel: "글쓰기" }} onPage={(p) => go({ page: p })} />}
-        {tab === "bookmarks" && <PostList key={`b${page}`} load={() => getMyBookmarks(page, PAGE_SIZE)} empty={{ icon: <Bookmark size={24} />, title: "북마크한 글이 없어요", action: "/community", actionLabel: "커뮤니티 둘러보기" }} onPage={(p) => go({ page: p })} />}
         {tab === "comments" && <CommentList key={`c${page}`} page={page} onPage={(p) => go({ page: p })} />}
-        {tab === "groups" && <GroupList key={`g${page}`} page={page} onPage={(p) => go({ page: p })} />}
-        {tab === "challenges" && <ChallengeList key={`h${page}`} page={page} onPage={(p) => go({ page: p })} />}
+        {tab === "owned" && <GroupList key={`o${page}`} role="OWNER" page={page} onPage={(p) => go({ page: p })} />}
+        {tab === "groups" && <GroupList key={`g${page}`} role="MEMBER" page={page} onPage={(p) => go({ page: p })} />}
+        {tab === "challenges" && <ChallengeList key={`h${page}`} state="ONGOING" page={page} onPage={(p) => go({ page: p })} />}
+        {tab === "done" && <ChallengeList key={`d${page}`} state="ENDED" page={page} onPage={(p) => go({ page: p })} />}
       </div>
     </div>
   );
@@ -129,11 +137,16 @@ function CommentList({ page, onPage }: { page: number; onPage: (p: number) => vo
   );
 }
 
-function GroupList({ page, onPage }: { page: number; onPage: (p: number) => void }) {
-  const list = useList(() => getMyGroups(page, PAGE_SIZE));
+function GroupList({ role, page, onPage }: { role: "OWNER" | "MEMBER"; page: number; onPage: (p: number) => void }) {
+  const list = useList(() => getMyGroups(page, PAGE_SIZE, role));
   if (list.loading) return <Loading />;
   if (list.error || !list.data) return <ErrorState title="모임을 불러오지 못했어요" onRetry={list.reload} />;
-  if (!list.data.items.length) return <Empty icon={<Users size={24} />} title="참여 중인 모임이 없어요" action="/community/groups" actionLabel="모임 둘러보기" />;
+  if (!list.data.items.length)
+    return role === "OWNER" ? (
+      <Empty icon={<UserPlus size={24} />} title="아직 만든 모임이 없어요" action="/community/groups/new" actionLabel="모임 만들기" />
+    ) : (
+      <Empty icon={<Users size={24} />} title="참여 중인 모임이 없어요" action="/community/groups" actionLabel="모임 둘러보기" />
+    );
   return (
     <>
       <ul className="divide-y divide-divider rounded-lg border border-divider bg-surface">
@@ -158,11 +171,16 @@ function GroupList({ page, onPage }: { page: number; onPage: (p: number) => void
   );
 }
 
-function ChallengeList({ page, onPage }: { page: number; onPage: (p: number) => void }) {
-  const list = useList(() => getMyChallenges(page, PAGE_SIZE));
+function ChallengeList({ state, page, onPage }: { state: "ONGOING" | "ENDED"; page: number; onPage: (p: number) => void }) {
+  const list = useList(() => getMyChallenges(page, PAGE_SIZE, state));
   if (list.loading) return <Loading />;
   if (list.error || !list.data) return <ErrorState title="챌린지를 불러오지 못했어요" onRetry={list.reload} />;
-  if (!list.data.items.length) return <Empty icon={<Flag size={24} />} title="참여 중인 챌린지가 없어요" action="/community/challenges" actionLabel="챌린지 둘러보기" />;
+  if (!list.data.items.length)
+    return state === "ENDED" ? (
+      <Empty icon={<Trophy size={24} />} title="아직 기간이 끝난 챌린지가 없어요" action="/community/challenges" actionLabel="챌린지 둘러보기" />
+    ) : (
+      <Empty icon={<Flag size={24} />} title="참여 중인 챌린지가 없어요" action="/community/challenges" actionLabel="챌린지 둘러보기" />
+    );
   return (
     <>
       <ul className="divide-y divide-divider rounded-lg border border-divider bg-surface">
@@ -181,9 +199,15 @@ function ChallengeList({ page, onPage }: { page: number; onPage: (p: number) => 
                   </span>
                 </div>
               </div>
-              <Badge tone={PHASE_TONE[c.phase]} dot>
-                {PHASE_LABEL[c.phase]}
-              </Badge>
+              {state === "ENDED" && c.checkInCount >= c.targetCount ? (
+                <Badge tone="success" dot>
+                  목표 달성
+                </Badge>
+              ) : (
+                <Badge tone={PHASE_TONE[c.phase]} dot>
+                  {PHASE_LABEL[c.phase]}
+                </Badge>
+              )}
             </Link>
           </li>
         ))}

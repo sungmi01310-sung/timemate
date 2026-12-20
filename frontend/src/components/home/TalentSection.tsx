@@ -8,6 +8,7 @@ import { TalentCard, TalentCardSkeleton } from "@/components/domain";
 import type { TalentWithProvider } from "@/lib/api/talents";
 import { useAuthStore } from "@/store/authStore";
 import { useLikeStore } from "@/store/likeStore";
+import { ApiError } from "@/lib/api/client";
 import { toast } from "@/store/toastStore";
 
 /** 재능 카드 그리드 공통: PC 4열 · 태블릿 2열 · 모바일 1열(가로형 카드) */
@@ -37,13 +38,17 @@ export function TalentSection({ id, title, description, moreHref, toolbar, data,
   const toggleLike = useLikeStore((s) => s.toggle);
   const router = useRouter();
 
-  const onToggleLike = (talentId: string) => {
+  const onToggleLike = async (talentId: string) => {
     if (!isLoggedIn) {
       toast.info("로그인 후 관심 재능을 저장할 수 있어요.");
       router.push(`/login?next=${encodeURIComponent(window.location.pathname)}`);
       return;
     }
-    toast.show(toggleLike(talentId) ? "관심 재능에 추가했어요." : "관심 재능에서 뺐어요.");
+    try {
+      toast.show((await toggleLike(talentId)) ? "관심 재능에 저장했어요." : "관심 재능에서 뺐어요.");
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "관심 재능을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    }
   };
 
   return (

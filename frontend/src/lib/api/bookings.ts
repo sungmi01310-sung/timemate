@@ -98,12 +98,17 @@ const act = async (path: string, method: string, body?: unknown) => {
 
 export const bookingApi = {
   create: (input: CreateBookingInput) => call<BookingDetail>("/bookings", "POST", input),
-  list: (box: "sent" | "received", params: { status?: BookingStatus; page?: number; pageSize?: number } = {}) => {
+  /** box=all: 받은 + 보낸 전체 (STEP 10). statusGroup: ACTIVE(대기·수락·진행·분쟁) / CANCELLED(취소·거절) */
+  list: (
+    box: "sent" | "received" | "all",
+    params: { status?: BookingStatus; statusGroup?: "ACTIVE" | "CANCELLED"; page?: number; pageSize?: number } = {},
+  ) => {
     const sp = new URLSearchParams();
     if (params.status) sp.set("status", params.status);
+    if (params.statusGroup) sp.set("statusGroup", params.statusGroup);
     if (params.page) sp.set("page", String(params.page));
     if (params.pageSize) sp.set("pageSize", String(params.pageSize));
-    return call<BookingPage>(`/bookings/${box === "sent" ? "me" : "received"}${sp.size ? `?${sp}` : ""}`);
+    return call<BookingPage>(`/bookings/${box === "sent" ? "me" : box}${sp.size ? `?${sp}` : ""}`);
   },
   detail: (id: number) => call<BookingDetail>(`/bookings/${id}`),
   accept: (id: number) => act(`/bookings/${id}/accept`, "PATCH"),

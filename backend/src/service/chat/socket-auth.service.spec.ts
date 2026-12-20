@@ -15,7 +15,7 @@ describe('SocketAuthService', () => {
   const claims = { id: 7, jti: 'j1', exp: Math.floor(Date.now() / 1000) + 600 };
   function setup() {
     const jwt = { verifyAccessToken: vi.fn().mockResolvedValue(claims) };
-    const redis = { isBlacklisted: vi.fn().mockResolvedValue(false) };
+    const redis = { isBlacklisted: vi.fn().mockResolvedValue(false), getTokensRevokedBefore: vi.fn().mockResolvedValue(null) };
     const members = { findStatusById: vi.fn().mockResolvedValue({ id: 7, memberStatus: 'ACTIVE' }) };
     return { jwt, redis, members, service: new SocketAuthService(jwt as never, redis as never, members as never) };
   }

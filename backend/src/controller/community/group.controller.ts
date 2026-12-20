@@ -7,7 +7,7 @@ import { CurrentMember } from '../../decorator/current-member.decorator.js';
 import { ApiResponse } from '../../common/dto/api-response.dto.js';
 import { ApiErrorResponse, ApiWrappedResponse } from '../../common/swagger/api-wrapped-response.js';
 import { CreateGroupDTO, GroupListQuery, JoinGroupDTO, UpdateGroupDTO } from '../../domain/dto/group.dto.js';
-import { MyActivityQuery } from '../../domain/dto/community.dto.js';
+import { MyGroupQuery } from '../../domain/dto/community.dto.js';
 import { GroupDetailResponse, GroupPageResponse, MyGroupPageResponse } from '../../domain/response/group.response.js';
 import type { AuthMember } from '../../type/auth.type.js';
 
@@ -133,7 +133,7 @@ export class GroupController {
   @ApiWrappedResponse(200, '목록', MyGroupPageResponse)
   @UseGuards(JwtAuthGuard)
   @Get('me/groups')
-  async myGroups(@Query() query: MyActivityQuery, @CurrentMember() member: AuthMember) {
+  async myGroups(@Query() query: MyGroupQuery, @CurrentMember() member: AuthMember) {
     return new ApiResponse(true, '내 모임입니다.', await this.groupService.myGroups(member.id, query));
   }
 }

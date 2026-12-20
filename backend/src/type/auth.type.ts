@@ -10,12 +10,16 @@ export interface JwtPayload {
 }
 
 /** Access Token 클레임 — 비밀번호·개인정보는 넣지 않는다 */
+/** Access Token 발급 시각(ms) — iatMs 가 없는 이전 토큰은 iat(초) 로 계산 */
+export const issuedAtMs = (c: { iatMs?: number; iat?: number }) => c.iatMs ?? (c.iat ?? 0) * 1000;
+
 export interface AccessTokenClaims {
   id: number;
   email: string;
   provider: string;
   role: MemberRole;
   jti: string; // 토큰 고유 ID (로그아웃 시 블랙리스트 키)
+  iatMs?: number; // 밀리초 발급 시각 (STEP 10)
   iat?: number;
   exp?: number;
 }

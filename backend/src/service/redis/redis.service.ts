@@ -89,6 +89,47 @@ export class RedisService {
     });
   }
 
+  /** 3-2. 현재 세션만 남기고 나머지 기기의 Refresh 세션 삭제 (STEP 10 "다른 기기 로그아웃") */
+  async deleteOtherRefreshSessions(memberId: number, keepSessionId: string) {
+    await this.run('deleteOtherRefreshSessions', async () => {
+      const sessionIds = (await this.redisClient.sMembers(this.refreshIndexKey(memberId))).filter((sid) => sid !== keepSessionId);
+      if (!sessionIds.length) return;
+      await this.redisClient
+        .multi()
+        .del(sessionIds.map((sid) => this.refreshKey(memberId, sid)))
+        .sRem(this.refreshIndexKey(memberId), sessionIds)
+        .exec();
+    });
+  }
+
+  /** 3-3. 로그인 중인 기기(유효한 Refresh 세션) 수 — 만료된 세션 ID 는 인덱스에서 정리 */
+  async countRefreshSessions(memberId: number) {
+    return this.run('countRefreshSessions', async () => {
+      const sessionIds = await this.redisClient.sMembers(this.refreshIndexKey(memberId));
+      if (!sessionIds.length) return 0;
+      const values = await this.redisClient.mGet(sessionIds.map((sid) => this.refreshKey(memberId, sid)));
+      const stale = sessionIds.filter((_, i) => values[i] === null);
+      if (stale.length) await this.redisClient.sRem(this.refreshIndexKey(memberId), stale);
+      return sessionIds.length - stale.length;
+    });
+  }
+
+  /* ── 회원 단위 Access Token 무효화 (STEP 10) ───────────── */
+
+  /**
+   * 이 시각(초) 이전에 발급된 그 회원의 Access Token 을 모두 거부한다 — 비밀번호 변경·다른 기기 로그아웃·탈퇴.
+   * 다른 기기의 토큰 jti 를 몰라도 막을 수 있다. Access Token 수명(ttl)이 지나면 필요 없으므로 함께 만료.
+   */
+  /** 이 시각(epoch ms) 이전에 발급된 Access Token 거부 — Access Token 수명 동안만 유지 */
+  async revokeTokensIssuedBefore(memberId: number, epochMs: number, ttl: number) {
+    await this.run('revokeTokensIssuedBefore', () => this.redisClient.set(`revoked-before:${memberId}`, String(epochMs), { EX: ttl }));
+  }
+
+  async getTokensRevokedBefore(memberId: number): Promise<number | null> {
+    const v = await this.run('getTokensRevokedBefore', () => this.redisClient.get(`revoked-before:${memberId}`));
+    return v ? Number(v) : null;
+  }
+
   /* ── Access Token 블랙리스트 ─────────────────────────── */
 
   /** 5. 블랙리스트 등록 (학원 코드는 토큰 원문을 key 로 썼지만, 짧고 안전한 jti 를 사용) */

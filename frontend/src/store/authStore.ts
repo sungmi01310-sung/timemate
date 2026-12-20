@@ -21,26 +21,29 @@ interface AuthState {
   /** 기존 화면 호환용 (Header, Sidebar, CoinSection …) */
   user: User | null;
   isLoggedIn: boolean;
+  /** 사용자가 직접 로그아웃·탈퇴해서 비회원이 됨 → 보호 페이지는 로그인 대신 홈으로 보낸다 (STEP 10) */
+  signedOutByUser: boolean;
   /** 서버에서 받은 회원 정보로 로그인 상태 설정 */
   setMember: (member: Member) => void;
-  /** 로컬 상태만 비우기 (세션 만료 등) */
-  clear: () => void;
+  /** 로컬 상태만 비우기 — 세션 만료(기본) 또는 탈퇴 완료(byUser=true) */
+  clear: (byUser?: boolean) => void;
   /** 앱 시작·새로고침 시 세션 복원 */
   restore: () => Promise<void>;
   /** 서버 로그아웃 + 로컬 상태 비우기 */
   logout: () => Promise<void>;
 }
 
-const signedOut = { status: "guest" as const, member: null, user: null, isLoggedIn: false };
+const signedOut = { status: "guest" as const, member: null, user: null, isLoggedIn: false, signedOutByUser: false };
 
 export const useAuthStore = create<AuthState>()((set) => ({
   status: "loading",
   member: null,
   user: null,
   isLoggedIn: false,
+  signedOutByUser: false,
 
-  setMember: (member) => set({ status: "authenticated", member, user: memberToUser(member), isLoggedIn: true }),
-  clear: () => set(signedOut),
+  setMember: (member) => set({ status: "authenticated", member, user: memberToUser(member), isLoggedIn: true, signedOutByUser: false }),
+  clear: (byUser = false) => set({ ...signedOut, signedOutByUser: byUser }),
 
   restore: async () => {
     try {
@@ -56,11 +59,16 @@ export const useAuthStore = create<AuthState>()((set) => ({
     try {
       await authApi.logout();
     } finally {
-      set(signedOut);
+      set({ ...signedOut, signedOutByUser: true });
     }
   },
 }));
 
 // refresh 까지 실패 → 로그인 만료: 로컬 상태 정리
-setSessionExpiredHandler(() => useAuthStore.getState().clear());
+// 이미 로그아웃·탈퇴로 정리된 뒤 늦게 도착한 401(알림 동기화 등)은 무시한다 — signedOutByUser 를 덮어쓰지 않도록
+setSessionExpiredHandler(() => {
+  const st = useAuthStore.getState();
+  if (st.status === "guest") return;
+  st.clear();
+});
 

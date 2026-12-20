@@ -9,6 +9,7 @@ import type { BookingDetailResponse, BookingPageResponse, BookingResponse } from
 import { BOOKING_WINDOW_DAYS, coinOf } from '../../config/booking.constants.js';
 import { addDays, dbDateToKey, toKstIso, toKstParts, todayKst } from '../../common/util/kst-time.util.js';
 import { fitsWeeklyRule } from '../../common/util/slot.util.js';
+import { displayNickname } from '../../common/util/display-name.util.js';
 
 type BookingAction = 'accept' | 'reject';
 
@@ -77,8 +78,8 @@ export class BookingService {
 
   // ───────────────────────── 변환 ─────────────────────────
 
-  private member(m: { id: number; memberNickname: string; memberProfile: string | null }) {
-    return { id: m.id, nickname: m.memberNickname, profileImageUrl: m.memberProfile };
+  private member(m: { id: number; memberNickname: string; memberProfile: string | null; memberStatus?: MemberStatus }) {
+    return { id: m.id, nickname: displayNickname(m), profileImageUrl: m.memberStatus === MemberStatus.WITHDRAWN ? null : m.memberProfile };
   }
 
   toResponse(b: BookingWithRelations, memberId: number): BookingResponse {
@@ -276,12 +277,17 @@ export class BookingService {
     return this.toDetail(booking, memberId);
   }
 
-  async list(memberId: number, role: 'REQUESTER' | 'PROVIDER', query: BookingListQuery): Promise<BookingPageResponse> {
+  /** role=ALL: 받은 + 보낸 전체 (마이페이지 거래 관리, STEP 10) — 대상은 항상 JWT 회원 본인 */
+  async list(memberId: number, role: 'REQUESTER' | 'PROVIDER' | 'ALL', query: BookingListQuery): Promise<BookingPageResponse> {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 10;
+    const groups: Record<'ACTIVE' | 'CANCELLED', BookingStatus[]> = {
+      ACTIVE: [BookingStatus.PENDING, BookingStatus.ACCEPTED, BookingStatus.IN_PROGRESS, BookingStatus.DISPUTED],
+      CANCELLED: [BookingStatus.CANCELLED, BookingStatus.REJECTED],
+    };
     const where: Prisma.BookingWhereInput = {
-      ...(role === 'REQUESTER' ? { requesterId: memberId } : { providerId: memberId }),
-      ...(query.status ? { status: query.status } : {}),
+      ...(role === 'REQUESTER' ? { requesterId: memberId } : role === 'PROVIDER' ? { providerId: memberId } : { OR: [{ requesterId: memberId }, { providerId: memberId }] }),
+      ...(query.status ? { status: query.status } : query.statusGroup ? { status: { in: groups[query.statusGroup] } } : {}),
     };
     const { items, total } = await this.bookingRepository.list(where, (page - 1) * pageSize, pageSize);
     return {

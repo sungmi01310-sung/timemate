@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { Equals, IsBoolean, IsEmail, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
+import { Equals, IsBoolean, IsEmail, IsIn, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
 import { NICKNAME_REGEX, PASSWORD_POLICY_MESSAGE, PASSWORD_REGEX } from '../../config/auth.constants.js';
 
 /**
@@ -112,6 +112,36 @@ export class ResetTokenQuery {
   @IsString()
   @Length(43, 43, { message: '유효하지 않은 링크입니다.' })
   token: string;
+}
+
+/** PATCH /auth/password — 로그인한 상태에서 비밀번호 변경 (STEP 10) */
+export class ChangePasswordDTO {
+  @ApiProperty({ example: 'oldpass1234' })
+  @IsString()
+  @MaxLength(64)
+  currentPassword: string;
+
+  @ApiProperty({ example: 'newpass5678', description: PASSWORD_POLICY_MESSAGE })
+  @IsString()
+  @Matches(PASSWORD_REGEX, { message: PASSWORD_POLICY_MESSAGE })
+  newPassword: string;
+
+  @ApiProperty({ example: 'newpass5678' })
+  @IsString({ message: '비밀번호 확인을 입력해 주세요.' })
+  newPasswordConfirm: string;
+}
+
+/** POST /auth/withdrawal — 회원 탈퇴 (STEP 10) */
+export class WithdrawDTO {
+  @ApiPropertyOptional({ description: '이메일 가입 회원은 필수 (본인 확인)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  password?: string;
+
+  @ApiProperty({ example: '탈퇴합니다', description: '확인 문구를 그대로 입력' })
+  @IsIn(['탈퇴합니다'], { message: "확인 문구 '탈퇴합니다'를 정확히 입력해 주세요." })
+  confirmText: string;
 }
 
 /** POST /auth/reset-password */

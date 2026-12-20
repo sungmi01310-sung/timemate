@@ -92,8 +92,9 @@ export class ChallengeRepository {
     return this.prisma.challengeCheckIn.findMany({ where: { participantId }, orderBy: { checkInDate: 'asc' }, select: { checkInDate: true } });
   }
 
-  async findMine(memberId: number, skip: number, take: number) {
-    const where = { participants: { some: { memberId, status: ChallengeParticipantStatus.ACTIVE } } } satisfies Prisma.ChallengeWhereInput;
+  async findMine(memberId: number, skip: number, take: number, filter?: { state: 'ONGOING' | 'ENDED'; today: Date }) {
+    const where: Prisma.ChallengeWhereInput = { participants: { some: { memberId, status: ChallengeParticipantStatus.ACTIVE } } };
+    if (filter) where.endDate = filter.state === 'ENDED' ? { lt: filter.today } : { gte: filter.today };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.challenge.findMany({
         where,

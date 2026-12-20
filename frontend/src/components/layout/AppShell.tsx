@@ -29,14 +29,17 @@ export function AppShell({
   fill?: boolean;
 }) {
   const status = useAuthStore((s) => s.status);
+  const byUser = useAuthStore((s) => s.signedOutByUser);
   const router = useRouter();
   const blocked = requireAuth && status !== "authenticated";
 
   useEffect(() => {
     if (!requireAuth || status !== "guest") return;
+    // 직접 로그아웃·탈퇴한 경우엔 로그인 화면이 아니라 홈으로
+    if (byUser) return router.replace("/");
     const next = window.location.pathname + window.location.search;
     router.replace(`/login?next=${encodeURIComponent(next)}`);
-  }, [requireAuth, status, router]);
+  }, [requireAuth, status, byUser, router]);
 
   return (
     // 하단 탭이 있는 lg 미만에서는 그 높이만큼 아래 여백 확보

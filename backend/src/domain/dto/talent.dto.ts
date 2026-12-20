@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { MeetingType, TalentCategory } from '@prisma/client';
+import { MeetingType, TalentCategory, TalentStatus } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -146,6 +146,13 @@ export class CreateTalentDTO {
 
 /** PATCH /talents/:id — 보낸 필드만 수정 (배열은 전체 교체) */
 export class UpdateTalentDTO extends PartialType(CreateTalentDTO) {}
+
+/** PATCH /talents/:id/status — 공개(ACTIVE) / 비공개(INACTIVE) 전환 (STEP 10) */
+export class TalentStatusDTO {
+  @ApiProperty({ enum: TalentStatus, example: TalentStatus.INACTIVE })
+  @IsEnum(TalentStatus, { message: '상태 값이 올바르지 않습니다.' })
+  status: TalentStatus;
+}
 
 /** GET /talents — 검색 조건 (프론트 lib/talentQuery.ts 와 같은 이름) */
 export class TalentSearchQuery {

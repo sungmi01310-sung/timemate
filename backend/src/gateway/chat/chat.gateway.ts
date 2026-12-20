@@ -15,6 +15,7 @@ import { PresenceRegistry } from '../../service/chat/presence.registry.js';
 import { SocketAuthError, SocketAuthService } from '../../service/chat/socket-auth.service.js';
 import { TradeEvents, type TradeEventName, type TradeEventPayload } from '../../service/booking/trade.events.js';
 import { SessionEvents } from '../../service/auth/session.events.js';
+import { NotificationTriggers } from '../../service/notification/notification-triggers.service.js';
 import { TYPING_MIN_INTERVAL_MS } from '../../config/chat.constants.js';
 import type {
   ChatAck,
@@ -98,6 +99,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     private readonly presence: PresenceRegistry,
     private readonly tradeEvents: TradeEvents,
     private readonly sessionEvents: SessionEvents,
+    private readonly notificationTriggers: NotificationTriggers,
   ) {}
 
   // ───────────────────────── 연결 ─────────────────────────
@@ -127,6 +129,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     }
     this.unsubscribers.push(this.tradeEvents.on('wallet.updated', (p) => this.onWalletEvent(p)));
     this.unsubscribers.push(this.sessionEvents.onLogout((e) => void this.disconnectToken(e.memberId, e.jti)));
+    this.unsubscribers.push(this.sessionEvents.onRevokeAll((e) => void this.disconnectMember(e.memberId, e.reason === 'WITHDRAWN')));
   }
 
   onModuleDestroy() {
@@ -154,6 +157,12 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     }
   }
 
+  /** 그 회원의 소켓 중 하나라도 이 채팅방 화면에 들어와 있는지 (채팅 알림 생략 판단 — STEP 11) */
+  private async isViewingRoom(memberId: number, roomId: number) {
+    const sockets = await this.server.in(userRoom(memberId)).fetchSockets();
+    return sockets.some((s) => s.rooms.has(chatRoom(roomId)));
+  }
+
   /** 로그아웃한 토큰(jti)으로 연결된 소켓만 끊는다 */
   private async disconnectToken(memberId: number, jti: string) {
     const sockets = await this.server.in(userRoom(memberId)).fetchSockets();
@@ -162,6 +171,19 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
         s.emit('chat:error', { code: 'UNAUTHENTICATED', message: '로그아웃되었습니다.' });
         s.disconnect(true);
       }
+    }
+  }
+
+  /**
+   * 그 회원의 모든 소켓을 끊는다 (STEP 10).
+   * 비밀번호 변경·다른 기기 로그아웃: AUTH_EXPIRED → 클라이언트가 refresh 를 시도 → 현재 기기만 성공해 다시 연결되고 다른 기기는 로그아웃
+   * 탈퇴: UNAUTHENTICATED
+   */
+  private async disconnectMember(memberId: number, withdrawn: boolean) {
+    const sockets = await this.server.in(userRoom(memberId)).fetchSockets();
+    for (const s of sockets) {
+      s.emit('chat:error', withdrawn ? { code: 'UNAUTHENTICATED', message: '탈퇴한 계정입니다.' } : { code: 'AUTH_EXPIRED', message: '보안을 위해 다시 연결합니다.' });
+      s.disconnect(true);
     }
   }
 
@@ -231,6 +253,8 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
         client.emit('typing:updated', { roomId, memberId, typing: false });
         client.to(chatRoom(roomId)).emit('typing:updated', { roomId, memberId, typing: false });
         await this.pushRoomUpdate(roomId);
+        // STEP 11 — 저장된 메시지에 대해서만 알림. 그 방을 보고 있는 상대에게는 만들지 않는다 (실패해도 메시지 전송에는 영향 없음)
+        this.notificationTriggers.chatMessage(roomId, memberId, message.content, (id) => this.isViewingRoom(id, roomId));
       }
       return { message: forSender, duplicate };
     });

@@ -5,6 +5,7 @@ import { RedisService } from '../redis/redis.service.js';
 import { MemberRepository } from '../../repository/member/member.repository.js';
 import { ACCESS_TOKEN_COOKIE } from '../../config/auth.constants.js';
 import type { ChatErrorCode } from '../../type/chat.type.js';
+import { issuedAtMs } from '../../type/auth.type.js';
 
 export class SocketAuthError extends Error {
   constructor(
@@ -63,6 +64,11 @@ export class SocketAuthService {
     }
     if (await this.redisService.isBlacklisted(claims.jti)) {
       throw new SocketAuthError('UNAUTHENTICATED', '로그아웃된 토큰입니다.');
+    }
+    const revokedBefore = await this.redisService.getTokensRevokedBefore(claims.id);
+    if (revokedBefore !== null && issuedAtMs(claims) < revokedBefore) {
+      // 현재 기기는 새 토큰을 받았으므로 refresh 후 재연결하면 된다 (다른 기기는 refresh 가 실패해 로그아웃)
+      throw new SocketAuthError('AUTH_EXPIRED', '보안을 위해 다시 로그인해 주세요.');
     }
     const member = await this.memberRepository.findStatusById(claims.id);
     if (!member || member.memberStatus !== MemberStatus.ACTIVE) {

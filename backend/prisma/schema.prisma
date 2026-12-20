@@ -44,6 +44,7 @@ enum TalentCategory {
 enum MemberCategoryKind {
   INTEREST
   OFFER
+  LEARN /// 배우고 싶은 분야 (STEP 10)
 }
 
 model Member {
@@ -66,6 +67,10 @@ model Member {
   // 온보딩
   onboardingCompleted Boolean @default(false)
   offerIntroduction   String? @db.VarChar(500)
+
+  // STEP 10 — 프로필
+  region            String?      @db.VarChar(50) /// 활동 지역 (예: 서울 마포구)
+  meetingPreference MeetingType? /// 선호 진행 방식
 
   memberCreatedAt DateTime @default(now())
   memberUpdatedAt DateTime @updatedAt
@@ -98,6 +103,13 @@ model Member {
   studyMemberships  StudyGroupMember[]
   createdChallenges Challenge[]
   challengeJoins    ChallengeParticipant[]
+
+  // STEP 10 — 마이페이지
+  preference         MemberPreference?
+  schedules          PersonalSchedule[]
+  talentBookmarks    TalentBookmark[]
+  notifications      Notification[]     @relation("NotificationRecipient")
+  actedNotifications Notification[]     @relation("NotificationActor")
 
   @@map("tbl_member")
 }
@@ -192,6 +204,7 @@ model Talent {
   provider     Member               @relation(fields: [providerId], references: [id], onDelete: Cascade)
   availability TalentAvailability[]
   blockedDates TalentBlockedDate[]
+  savedBy      TalentBookmark[]
   bookings     Booking[]
 
   @@index([status, category, createdAt])
@@ -317,6 +330,7 @@ enum LedgerType {
   REFUND /// 취소 → 잠금에서 사용 가능으로 반환
   SETTLE_SPEND /// 정산 → 신청자 잠금 코인 사용
   SETTLE_EARN /// 정산 → 제공자 사용 가능 코인 적립
+  WITHDRAWAL_FORFEIT /// 회원 탈퇴 → 남은 사용 가능 코인 소멸 (STEP 10)
 }
 
 /// 코인 원장 — 추가만 한다 (수정·삭제 API 없음)
@@ -792,4 +806,105 @@ model ChallengeCheckIn {
   @@unique([participantId, checkInDate]) /// 하루 1회
   @@index([checkInDate])
   @@map("tbl_challenge_check_in")
+}
+
+/**
+ * ───────────────────────── STEP 10 — 마이페이지 · 캘린더 ─────────────────────────
+ */
+
+enum ProfileVisibility {
+  PUBLIC /// 누구나
+  MEMBERS /// 로그인 회원만
+  PRIVATE /// 나만 (공개 프로필 화면에서 소개·관심사 숨김)
+}
+
+/// 회원 설정 (1:1) — 없으면 기본값으로 본다. 알림 설정은 STEP 11 알림 시스템에서 사용
+model MemberPreference {
+  id                      Int               @id @default(autoincrement())
+  memberId                Int               @unique
+  profileVisibility       ProfileVisibility @default(PUBLIC)
+  /// { trade: boolean, chat: boolean, community: boolean, marketing: boolean } — 아직 발송 기능 없음
+  notificationPreferences Json?
+  createdAt               DateTime          @default(now())
+  updatedAt               DateTime          @updatedAt
+
+  member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@map("tbl_member_preference")
+}
+
+/// 개인 일정 — 캘린더에서 직접 만드는 일정만 저장 (예약·모임·챌린지는 원래 테이블에서 조회만 한다)
+model PersonalSchedule {
+  id          Int      @id @default(autoincrement())
+  memberId    Int
+  title       String   @db.VarChar(100)
+  description String?  @db.VarChar(1000)
+  /// UTC 저장. 종일 일정은 KST 시작일 00:00 ~ 종료일 다음 날 00:00
+  startAt     DateTime
+  endAt       DateTime
+  allDay      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId, startAt])
+  @@index([memberId, endAt])
+  @@map("tbl_personal_schedule")
+}
+
+/// 저장한 재능 (기존 브라우저 localStorage 하트를 서버로)
+model TalentBookmark {
+  id        Int      @id @default(autoincrement())
+  memberId  Int
+  talentId  Int
+  createdAt DateTime @default(now())
+
+  member Member @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  talent Talent @relation(fields: [talentId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, talentId])
+  @@index([memberId, createdAt])
+  @@index([talentId])
+  @@map("tbl_talent_bookmark")
+}
+
+/// 알림 분류 (STEP 11) — 알림 센터 필터 · 수신 설정 단위
+enum NotificationCategory {
+  BOOKING
+  COIN
+  CHAT
+  COMMUNITY
+  CHALLENGE
+  SYSTEM
+}
+
+/// 서비스 내 알림 (STEP 11). MySQL 이 원본, Socket.IO 는 실시간 전달만.
+model Notification {
+  id            Int                  @id @default(autoincrement())
+  recipientId   Int
+  actorId       Int?
+  category      NotificationCategory
+  /// booking.requested 등 세부 유형
+  type          String               @db.VarChar(40)
+  title         String               @db.VarChar(100)
+  content       String               @db.VarChar(300)
+  referenceType String?              @db.VarChar(30)
+  referenceId   Int?
+  linkUrl       String?              @db.VarChar(200)
+  /// 같은 이벤트로 같은 사람에게 두 번 만들지 않기 위한 키 (예: history:12, reminder:5:24h:...)
+  eventKey      String               @db.VarChar(120)
+  readAt        DateTime?
+  createdAt     DateTime             @default(now())
+  /// 사용자가 숨긴 알림 (soft delete)
+  deletedAt     DateTime?
+
+  recipient Member  @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Restrict)
+  actor     Member? @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@unique([recipientId, eventKey])
+  @@index([recipientId, deletedAt, createdAt])
+  @@index([recipientId, readAt])
+  @@index([actorId])
+  @@map("tbl_notification")
 }

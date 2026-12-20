@@ -104,15 +104,15 @@ function TalentDetailView({ talent }: { talent: TalentDetailResponse }) {
         <div className={`mb-5 flex flex-wrap items-center gap-3 rounded-lg border p-4 ${talent.status === "ACTIVE" ? "border-divider bg-surface" : "border-warning bg-warning-soft"}`}>
           <p className="mr-auto flex items-center gap-2 text-body-sm">
             {talent.status === "ACTIVE" ? (
-              <>내가 등록한 재능이에요. 받은 신청은 <strong>신청 관리</strong>에서 확인할 수 있어요.</>
+              <>내가 등록한 재능이에요. 받은 신청은 <strong>거래 관리</strong>에서 확인할 수 있어요.</>
             ) : (
               <>
                 <EyeOff size={16} aria-hidden /> 비활성화된 재능이에요. 나에게만 보이고 새 신청을 받지 않아요.
               </>
             )}
           </p>
-          <Button href="/my/trades?box=received" variant="outline" size="sm">
-            신청 관리
+          <Button href="/my/trades?tab=received" variant="outline" size="sm">
+            거래 관리
           </Button>
           {talent.status === "ACTIVE" && (
             <Button href={`/talents/${talent.id}/edit`} size="sm" leftIcon={<Pencil size={15} />}>

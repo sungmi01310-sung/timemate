@@ -5,7 +5,8 @@ import { ChevronRight, Coins } from "lucide-react";
 import { Button, Card, EmptyState, ErrorState, LoadingRegion, Skeleton, Tabs } from "@/components/common";
 import { CoinCard } from "@/components/domain";
 import { walletApi, type StatisticsRange } from "@/lib/api/wallet";
-import { useAsync } from "@/lib/useAsync";
+import { useRefreshable } from "@/lib/useRefreshable";
+import { useMyRealtime } from "@/lib/my/realtime";
 import { useAuthStore } from "@/store/authStore";
 import { useWallet } from "@/store/walletStore";
 import { CoinFlowChart } from "./CoinFlowChart";
@@ -27,9 +28,15 @@ export function CoinDashboard() {
   const user = useAuthStore((s) => s.user);
   const wallet = useWallet(user?.id);
   const [range, setRange] = useState<StatisticsRange>("30d");
-  const summary = useAsync(() => walletApi.summary(), [user?.id]);
-  const stats = useAsync(() => walletApi.statistics(range), [user?.id, range]);
-  const recent = useAsync(() => walletApi.history({ pageSize: 5 }), [user?.id, wallet.balance, wallet.locked]);
+  const summary = useRefreshable(() => walletApi.summary(), [user?.id]);
+  const stats = useRefreshable(() => walletApi.statistics(range), [user?.id, range]);
+  const recent = useRefreshable(() => walletApi.history({ pageSize: 5 }), [user?.id]);
+  // 거래 확정·정산·취소로 코인이 바뀌면(서버 이벤트) 요약·통계·최근 내역을 다시 조회한다. 지갑 카드는 walletStore 가 갱신
+  useMyRealtime(() => {
+    summary.refresh();
+    stats.refresh();
+    recent.refresh();
+  }, ["wallet:updated", "trade:updated"]);
 
   return (
     <div className="flex flex-col gap-5">

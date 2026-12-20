@@ -3,105 +3,109 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Inbox, Lock, MapPin, Monitor, Send } from "lucide-react";
-import { Avatar, Badge, Button, Chip, EmptyState, ErrorState, LoadingRegion, Pagination, Skeleton, Tabs } from "@/components/common";
+import { Avatar, Badge, Button, EmptyState, ErrorState, LoadingRegion, Pagination, Skeleton, Tabs } from "@/components/common";
 import { TalentImage } from "@/components/domain";
 import { bookingApi, type Booking } from "@/lib/api/bookings";
 import { BOOKING_STATUS_META, displayStatus, formatBookingRange, formatKstDateTime, type BookingStatus } from "@/lib/booking/policy";
 import { readSearchParam } from "@/lib/auth/policy";
-import { useAsync } from "@/lib/useAsync";
+import { useRefreshable } from "@/lib/useRefreshable";
+import { useMyRealtime } from "@/lib/my/realtime";
 import { useNow } from "@/lib/useNow";
 import { TradeActions } from "./TradeActions";
 import { ChatLinkButton } from "@/components/chat/ChatLinkButton";
 
-type Box = "received" | "sent";
+type Tab = "all" | "received" | "sent" | "confirmed" | "active" | "completed" | "cancelled";
 
-/** "진행 중"은 DB 상태가 아니라 시작 시각이 지난 "예약 확정"이므로 필터에서는 "예약 확정"에 포함된다 */
-const STATUS_FILTERS: (BookingStatus | null)[] = [null, "PENDING", "ACCEPTED", "CONFIRMED", "COMPLETED", "DISPUTED", "REJECTED", "CANCELLED"];
+/** 탭 → 기존 예약 목록 API 조건 (GET /bookings/all · /received · /me) */
+const TABS: { value: Tab; label: string; box: "all" | "received" | "sent"; status?: BookingStatus; statusGroup?: "ACTIVE" | "CANCELLED"; empty: string }[] = [
+  { value: "all", label: "전체", box: "all", empty: "아직 거래가 없어요" },
+  { value: "received", label: "받은 신청", box: "received", empty: "아직 받은 신청이 없어요" },
+  { value: "sent", label: "보낸 신청", box: "sent", empty: "아직 보낸 신청이 없어요" },
+  { value: "confirmed", label: "확정", box: "all", status: "CONFIRMED", empty: "확정된 거래가 없어요" },
+  { value: "active", label: "진행 중", box: "all", statusGroup: "ACTIVE", empty: "대기·수락·분쟁 중인 거래가 없어요" },
+  { value: "completed", label: "완료", box: "all", status: "COMPLETED", empty: "완료된 거래가 없어요" },
+  { value: "cancelled", label: "취소", box: "all", statusGroup: "CANCELLED", empty: "취소·거절된 거래가 없어요" },
+];
 const PAGE_SIZE = 10;
 
 const counterpart = (b: Booking) => (b.role === "PROVIDER" ? b.requester : b.provider);
 
+/** ?tab= (예전 링크 ?box=received|sent 도 받아 준다) */
+function initialTab(): Tab {
+  const t = readSearchParam("tab") ?? readSearchParam("box");
+  return TABS.some((x) => x.value === t) ? (t as Tab) : "all";
+}
+
 /**
- * 신청 관리 — 받은 신청(제공자) / 보낸 신청(신청자)
- * 상태는 서버 응답 그대로 표시하고, 버튼은 서버가 준 actions 에 따라서만 보여준다 (TradeActions).
- * 처리 후에는 서버 응답으로 목록·지갑을 다시 불러온다 (화면에서 상태·코인을 임의로 바꾸지 않음).
+ * 거래 관리 (STEP 10) — 전체 / 받은 / 보낸 / 확정 / 진행 중 / 완료 / 취소
+ * 기존 예약 API 를 그대로 쓴다. 상태는 서버 응답 그대로, 버튼은 서버가 준 actions 에 따라서만 보여준다 (TradeActions).
+ * 처리 후·상대방이 처리했다는 소켓 신호(trade:updated)를 받으면 목록을 다시 조회한다 (화면에서 상태·코인을 바꾸지 않음).
+ * 진행 중 = 신청 대기·수락(확정 대기)·진행·분쟁. "예약 확정"(코인 잠금) 거래는 "확정" 탭에 있다.
  */
 export function BookingManager() {
-  const [box, setBox] = useState<Box>(() => (readSearchParam("box") === "sent" ? "sent" : "received"));
-  const [status, setStatus] = useState<BookingStatus | null>(null);
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [page, setPage] = useState(1);
-  const list = useAsync(() => bookingApi.list(box, { status: status ?? undefined, page, pageSize: PAGE_SIZE }), [box, status, page]);
+  const conf = TABS.find((x) => x.value === tab)!;
+  const list = useRefreshable(
+    () => bookingApi.list(conf.box, { status: conf.status, statusGroup: conf.statusGroup, page, pageSize: PAGE_SIZE }),
+    [tab, page],
+  );
+  useMyRealtime(list.refresh, ["trade:updated"]);
 
-  const changeBox = (b: Box) => {
-    setBox(b);
+  const changeTab = (t: Tab) => {
+    setTab(t);
     setPage(1);
-    window.history.replaceState(null, "", `?box=${b}`);
+    window.history.replaceState(null, "", `?tab=${t}`);
   };
 
   return (
     <div>
-      <h1 className="text-h1">신청 관리</h1>
+      <h1 className="text-h1">거래 관리</h1>
       <p className="mt-1 mb-5 text-body-sm text-fg-muted">수락된 신청을 확정하면 코인이 잠기고, 약속한 시간이 지나 양쪽이 완료를 확인하면 정산돼요.</p>
 
-      <Tabs
-        ariaLabel="신청 구분"
-        value={box}
-        onChange={changeBox}
-        items={[
-          { value: "received", label: "받은 신청" },
-          { value: "sent", label: "보낸 신청" },
-        ]}
-      />
-
-      <div className="my-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
-        {STATUS_FILTERS.map((s) => (
-          <Chip
-            key={s ?? "all"}
-            selected={status === s}
-            onClick={() => {
-              setStatus(s);
-              setPage(1);
-            }}
-          >
-            {s ? BOOKING_STATUS_META[s].label : "전체"}
-          </Chip>
-        ))}
-      </div>
+      <Tabs<Tab> ariaLabel="거래 구분" value={tab} onChange={changeTab} items={TABS.map(({ value, label }) => ({ value, label }))} className="mb-4" />
 
       {list.loading ? (
-        <LoadingRegion label="신청 목록을 불러오는 중">
+        <LoadingRegion label="거래 목록을 불러오는 중">
           <div className="flex flex-col gap-3">
             {[0, 1, 2].map((i) => (
               <Skeleton key={i} className="h-36 w-full rounded-lg" />
             ))}
           </div>
         </LoadingRegion>
-      ) : list.error ? (
+      ) : list.error || !list.data ? (
         <div className="rounded-lg border border-divider bg-surface">
-          <ErrorState title="신청 목록을 불러오지 못했어요" onRetry={list.reload} />
+          <ErrorState title="거래 목록을 불러오지 못했어요" onRetry={list.reload} />
         </div>
-      ) : !list.data?.items.length ? (
+      ) : !list.data.items.length ? (
         <div className="rounded-lg border border-divider bg-surface">
           <EmptyState
-            icon={box === "received" ? <Inbox size={24} /> : <Send size={24} />}
-            title={status ? `${BOOKING_STATUS_META[status].label} 상태의 신청이 없어요` : box === "received" ? "아직 받은 신청이 없어요" : "아직 보낸 신청이 없어요"}
-            description={box === "received" ? "재능을 등록하면 다른 회원의 신청을 받을 수 있어요." : "마음에 드는 재능을 찾아 신청해 보세요."}
-            action={box === "received" ? <Button href="/talents/new">재능 등록하기</Button> : <Button href="/talents">재능 찾기</Button>}
+            icon={tab === "sent" ? <Send size={24} /> : <Inbox size={24} />}
+            title={conf.empty}
+            description={tab === "received" ? "재능을 등록하면 다른 회원의 신청을 받을 수 있어요." : "마음에 드는 재능을 찾아 신청해 보세요."}
+            action={tab === "received" ? <Button href="/talents/new">재능 등록하기</Button> : <Button href="/talents">재능 찾기</Button>}
           />
         </div>
       ) : (
         <>
+          {list.stale && (
+            <p role="status" className="mb-3 rounded-md bg-warning-soft px-4 py-2.5 text-body-sm text-warning">
+              최신 목록을 불러오지 못했어요.{" "}
+              <button type="button" className="font-semibold underline" onClick={list.reload}>
+                다시 불러오기
+              </button>
+            </p>
+          )}
           <ul className="flex flex-col gap-3">
             {list.data.items.map((b) => (
               <li key={b.id}>
-                <BookingCard booking={b} onChanged={list.reload} />
+                <BookingCard booking={b} onChanged={list.refresh} />
               </li>
             ))}
           </ul>
           <Pagination className="mt-6" page={list.data.page} totalPages={list.data.totalPages} onChange={setPage} />
         </>
       )}
-
     </div>
   );
 }

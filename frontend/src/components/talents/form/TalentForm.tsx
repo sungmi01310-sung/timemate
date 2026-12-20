@@ -508,7 +508,7 @@ export function TalentForm({ initial }: { initial?: TalentDetailResponse }) {
         loading={submitting}
         danger
         title="재능을 비활성화할까요?"
-        description="검색과 상세에서 숨겨지고 새 신청을 받지 않아요. 이미 받은 신청은 신청 관리에서 계속 처리할 수 있어요."
+        description="검색과 상세에서 숨겨지고 새 신청을 받지 않아요. 이미 받은 신청은 거래 관리에서 계속 처리할 수 있어요."
         confirmText="비활성화"
       />
     </div>

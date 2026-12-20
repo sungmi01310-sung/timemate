@@ -13,6 +13,9 @@ export interface CommunityEventMap {
   /** 모임·챌린지 — 관련 회원의 user:{id} 방에만 (상세 화면이 REST 로 다시 읽는 신호) */
   'group.updated': { groupId: number; memberIds: number[] };
   'challenge.updated': { challengeId: number; memberIds: number[] };
+  /** STEP 11 알림 전용 (CommunityGateway 는 구독하지 않음) — 누른 사람·한 일을 알림 서비스에 알려준다 */
+  'notify.postLiked': { postId: number; likerId: number };
+  'notify.group': { groupId: number; actorId: number; action: 'join' | 'approve' | 'reject' | 'close' | 'complete'; targetId?: number; memberIds?: number[] };
 }
 export type CommunityEventName = keyof CommunityEventMap;
 

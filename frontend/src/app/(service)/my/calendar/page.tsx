@@ -1,7 +1,8 @@
-import { ComingSoon } from "@/components/layout/ComingSoon";
+import type { Metadata } from "next";
+import { CalendarPage } from "@/components/my/CalendarPage";
 
-export const metadata = { title: "캘린더" };
+export const metadata: Metadata = { title: "캘린더" };
 
 export default function Page() {
-  return <ComingSoon contained={false} title="캘린더" step={10} />;
+  return <CalendarPage />;
 }

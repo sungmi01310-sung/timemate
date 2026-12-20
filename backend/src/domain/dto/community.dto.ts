@@ -227,3 +227,19 @@ export class UpdateCommentDTO {
 }
 
 export class CommentListQuery extends MyActivityQuery {}
+
+/** GET /community/me/groups — 마이페이지 커뮤니티 활동 (STEP 10) */
+export class MyGroupQuery extends MyActivityQuery {
+  @ApiPropertyOptional({ enum: ['OWNER', 'MEMBER'], description: 'OWNER 내가 만든 모임 / MEMBER 참여(신청 포함)한 모임 / 생략 시 전체' })
+  @IsOptional()
+  @IsIn(['OWNER', 'MEMBER'])
+  role?: 'OWNER' | 'MEMBER';
+}
+
+/** GET /community/me/challenges — 마이페이지 커뮤니티 활동 (STEP 10) */
+export class MyChallengeQuery extends MyActivityQuery {
+  @ApiPropertyOptional({ enum: ['ONGOING', 'ENDED'], description: 'ONGOING 참여 중(종료일이 오늘 이후) / ENDED 기간이 끝난 챌린지 / 생략 시 전체' })
+  @IsOptional()
+  @IsIn(['ONGOING', 'ENDED'])
+  state?: 'ONGOING' | 'ENDED';
+}

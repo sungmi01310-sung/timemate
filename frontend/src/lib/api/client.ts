@@ -13,6 +13,12 @@
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
 export const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK !== "false";
 
+/**
+ * 서버가 저장한 업로드 상대 경로("/uploads/…")를 API 서버 주소로 바꾼다.
+ * 프로필 이미지는 DB 에 상대 경로로 저장되어, 웹(3100)이 아니라 API 서버(4000)에서 제공된다. 그 외 값은 그대로 둔다.
+ */
+export const assetUrl = (src?: string | null) => (src?.startsWith("/uploads/") ? `${new URL(API_BASE_URL).origin}${src}` : (src ?? undefined));
+
 export class ApiError extends Error {
   constructor(
     public status: number,

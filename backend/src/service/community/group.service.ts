@@ -4,7 +4,7 @@ import { GroupRepository, type GroupWithDetail, type GroupWithSummary } from '..
 import { CommunityImageStorage } from './community-image.storage.js';
 import { CommunityEvents } from './community.events.js';
 import type { CreateGroupDTO, GroupListQuery, JoinGroupDTO, UpdateGroupDTO } from '../../domain/dto/group.dto.js';
-import type { MyActivityQuery } from '../../domain/dto/community.dto.js';
+import type { MyGroupQuery } from '../../domain/dto/community.dto.js';
 import type { GroupDetailResponse, GroupPageResponse, GroupSummaryResponse, MyGroupPageResponse, MyGroupStatus } from '../../domain/response/group.response.js';
 import { GROUP_MAX_DURATION_DAYS, GROUP_MAX_START_AHEAD_DAYS, GROUP_PAGE_SIZE, POST_PAGE_SIZE } from '../../config/community.constants.js';
 import { dateKeyToDbDate, dbDateToKey, diffDays, isValidDateKey, toKstIso, todayKst } from '../../common/util/kst-time.util.js';
@@ -249,6 +249,7 @@ export class GroupService {
       return { groupId, status, ownerId: g.ownerId };
     });
     this.notify(groupId, [r.ownerId, memberId]); // 트랜잭션 커밋 후
+    this.events.emit('notify.group', { groupId, actorId: memberId, action: 'join', targetId: memberId });
     return r;
   }
 
@@ -282,6 +283,7 @@ export class GroupService {
       return { groupId, memberId: targetId, status: StudyMemberStatus.APPROVED };
     });
     this.notify(groupId, [ownerId, targetId]);
+    this.events.emit('notify.group', { groupId, actorId: ownerId, action: 'approve', targetId });
     return r;
   }
 
@@ -296,6 +298,7 @@ export class GroupService {
       return { groupId, memberId: targetId, status: StudyMemberStatus.REJECTED };
     });
     this.notify(groupId, [ownerId, targetId]);
+    this.events.emit('notify.group', { groupId, actorId: ownerId, action: 'reject', targetId });
     return r;
   }
 
@@ -322,16 +325,17 @@ export class GroupService {
       return { result: { groupId, status: next, rejectedPending: count }, memberIds };
     });
     this.notify(groupId, memberIds);
+    this.events.emit('notify.group', { groupId, actorId: ownerId, action: next === StudyGroupStatus.CLOSED ? 'close' : 'complete', memberIds });
     return result;
   }
 
   // ───────────────────────── 내 활동 ─────────────────────────
 
-  async myGroups(memberId: number, query: MyActivityQuery): Promise<MyGroupPageResponse> {
+  async myGroups(memberId: number, query: MyGroupQuery): Promise<MyGroupPageResponse> {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? POST_PAGE_SIZE;
     const today = todayKst();
-    const { items, total } = await this.groupRepository.findMine(memberId, (page - 1) * pageSize, pageSize);
+    const { items, total } = await this.groupRepository.findMine(memberId, (page - 1) * pageSize, pageSize, query.role);
     return {
       items: items.map((g) => {
         const mine = g.members[0];

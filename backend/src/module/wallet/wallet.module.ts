@@ -10,6 +10,6 @@ import { WalletQueryService } from '../../service/wallet/wallet-query.service.js
 @Module({
   controllers: [WalletController],
   providers: [WalletService, WalletQueryService],
-  exports: [WalletService],
+  exports: [WalletService, WalletQueryService],
 })
 export class WalletModule {}

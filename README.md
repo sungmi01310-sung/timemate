@@ -113,10 +113,12 @@ npm run dev:frontend    # http://localhost:3100
 | 거래 인증 후기 | **[API]** `GET /api/community/talents/:id/reviews` — 완료 거래 참여자의 교환 후기 글 (별점 없음) | 완료 (STEP 9). 별점·평점은 미구현 (재능 헤더의 "후기 없음" 평점 표시는 그대로) |
 | 인기 검색 키워드 | [MOCK] `lib/api/talents.ts` | `/api/search/keywords/popular` |
 | 거래 채팅 (실시간) | **[API]** Socket.IO `/socket.io` + `/api/chat/*` ([docs/socket-events.md](docs/socket-events.md)) | 완료 (STEP 7). 이미지 첨부는 미지원 |
-| 최근 활동 (거래·예약·채팅) — 홈 요약 | [MOCK] `lib/api/activity.ts` | `GET /api/me/activity` (마이페이지 단계) |
-| 관심(하트) 재능 | [MOCK] `store/likeStore.ts` (localStorage) | `POST/DELETE /api/talents/:id/like`, `GET /api/me/likes` |
-| 커뮤니티 (글·댓글·좋아요·북마크·검색·모임·챌린지·신고·내 활동) | **[API]** `/api/community/*` + Socket.IO 커뮤니티 이벤트 | 완료 (STEP 9) |
-| 알림 | [MOCK] `mocks/data.ts` | STEP 11 |
+| 최근 활동 (거래·예약·채팅) — 홈 요약 | [MOCK] `lib/api/activity.ts` | 마이페이지 대시보드는 실제 API(STEP 10). 홈 요약 카드는 아직 MOCK |
+| 관심(하트) 재능 · 저장한 콘텐츠 | **[API]** `PUT/DELETE /api/talents/:id/bookmark`, `GET /api/talents/bookmarks(/ids)` (+ 게시글 북마크) | 완료 (STEP 10). localStorage 저장은 삭제 |
+| 커뮤니티 (글·댓글·좋아요·북마크·검색·모임·챌린지·신고) | **[API]** `/api/community/*` + Socket.IO 커뮤니티 이벤트 | 완료 (STEP 9) |
+| 마이페이지 (대시보드·프로필·캘린더·개인 일정·계정 설정·탈퇴) | **[API]** `/api/members/me/*`, `/api/calendar/me*`, `/api/auth/password`·`logout-others`·`withdrawal` | 완료 (STEP 10). 알림 설정 6개 항목은 STEP 11 에서 실제 발송에 적용 |
+| 알림 (헤더 드롭다운·알림 센터·리마인더·수신 설정) | **[API]** `/api/notifications*`, `/api/members/me/notification-preferences` + Socket.IO `notification:*` | 완료 (STEP 11). 이메일·SMS·푸시는 발송 시스템이 없어 미연동 |
+| 성장 통계 · 공개 통계 | **[API]** `/api/statistics/me/*`, `/api/statistics/public/summary` | 완료 (STEP 11). 관리자 통계는 권한 구조가 없어 미구현 |
 
 코드에서 `[MOCK]` / `[API]` 주석으로 구분합니다. `NEXT_PUBLIC_USE_MOCK=false` 로 전환합니다.
 
@@ -151,7 +153,7 @@ npm run dev:frontend    # http://localhost:3100
 
 ## 커뮤니티 (STEP 9)
 
-- 화면: `/community`(피드·검색·카테고리·인기), `/community/[id]`, `/community/write`, `/community/groups`, `/community/challenges`, `/my/posts`(내 활동). 목록·상세는 비회원도 열람
+- 화면: `/community`(피드·검색·카테고리·인기), `/community/[id]`, `/community/write`, `/community/groups`, `/community/challenges`, `/my/community`(커뮤니티 활동, STEP 10). 목록·상세는 비회원도 열람
 - 작성자·신고자는 JWT 회원. 좋아요·북마크는 (회원, 대상) 복합 UNIQUE, 카운터는 원자적 증감(Raw SQL). 화면은 Optimistic Update 후 실패 시 되돌림
 - 검색: MySQL(제목·본문·닉네임·태그) + 카테고리·기간·태그 필터, URL 쿼리 반영 + 400ms debounce. Elasticsearch 미사용
 - Redis(장애 시에도 서비스 계속 — fail-open): 조회수 24시간 중복 방지, 인기 글·태그 캐시 5분, 작성 빈도 제한. 원본은 MySQL
@@ -162,6 +164,28 @@ npm run dev:frontend    # http://localhost:3100
 - 신고: `POST /api/community/reports` 만 제공 — 중복 409, 24시간 10건, 자동 삭제 없음. 조회·처리 API 는 관리자 권한 검증 도입 전까지 만들지 않음
 - 교환 후기: COMPLETED 거래 참여자만 "거래 인증" 표시, 거래 id 는 응답에 없음. 재능 상세 "후기" 영역에 표시
 - 실시간 이벤트: [docs/socket-events.md](docs/socket-events.md) 의 "커뮤니티 실시간 이벤트" · 학습 정리: [docs/step9-community.md](docs/step9-community.md)
+
+## 마이페이지 (STEP 10)
+
+- 화면: `/my`(대시보드) · `/my/profile` · `/my/calendar` · `/my/talents` · `/my/trades` · `/my/coin` · `/my/community` · `/my/bookmarks` · `/my/settings`
+  (예전 주소 `/my/dashboard`→`/my`, `/my/posts`→`/my/community`)
+- 대시보드·성장 기록은 실제 DB 집계만 표시. 코인 LOCK·반환은 적립·사용 실적에 넣지 않음. Redis 캐시 없음
+- 통합 캘린더: 재능 교환(수락 이후) · 스터디(승인·모임장) · 챌린지(참여 중) · 개인 일정을 `CalendarEvent` 하나로 변환해 응답. 한 번에 최대 62일
+  - 개인 일정만 수정·삭제 가능. 캘린더에서 거래·모임을 지워도 실제 거래는 바뀌지 않음. 시간 정보가 없는 모임·챌린지는 종일 일정
+- 계정 보안: 비밀번호 변경·다른 기기 로그아웃 → 다른 기기 Refresh 세션 삭제 + 그 시각 이전 Access Token 무효(Redis `revoked-before`) + 소켓 끊기
+- 회원 탈퇴(승인 정책): 끝나지 않은 거래(대기·수락·확정·진행·분쟁) / 잠긴 코인 / 운영 중인 모임(모임장)이 있으면 차단.
+  탈퇴 시 남은 코인 소멸(원장 `WITHDRAWAL_FORFEIT`) + 개인정보 비식별화(행은 남김, status=WITHDRAWN). 거래·정산·원장·채팅은 보존하고 "탈퇴한 회원"으로 표시
+- 학습 정리: [docs/step10-mypage.md](docs/step10-mypage.md)
+
+## 알림 · 통계 (STEP 11)
+
+- 화면: 헤더 알림 드롭다운, `/notifications`(알림 센터 — 필터 8개, 오늘/어제/이전), `/my/stats`(성장 통계), 메인 공개 통계 4개
+- 알림 원본은 MySQL `tbl_notification` (추가 전용 마이그레이션 `20261220133622_step11_notification`). Socket.IO 는 `user:{memberId}` 방 실시간 전달만
+- 거래·정산 로직은 그대로 두고, 커밋 후 이벤트 → 상태 이력을 읽어 알림 생성. (recipientId, eventKey) UNIQUE 로 중복 방지. 본인 행동은 알리지 않음(챌린지 목표 달성만 예외)
+- 스케줄러(`@nestjs/schedule`): 확정 예약 24시간 전·1시간 전 리마인더(매분), 거래 알림 유실 복구(5분), 챌린지 시작·종료·오늘 인증 리마인더(10분)
+- 수신 설정: STEP 10 `MemberPreference.notificationPreferences` JSON 을 6개 키(booking·coin·chat·community·challenge·reminder)로 확장. 옛 `trade` 값은 booking·coin 기본값. 계정 보안 알림은 끌 수 없음
+- 통계: 시간은 정산 완료 거래만, 코인은 정산 원장만(잠금·반환·초기 지급 제외). 서버에서 일·주·월 묶음으로 집계해 숫자만 전달. 히트맵은 거래 완료·인증·글·댓글(로그인 제외). 배지 6개는 저장 없이 계산, 코인 지급 없음. 공개 통계는 Redis 10분 캐시(fail-open)
+- 학습 정리: [docs/step11-notifications-stats.md](docs/step11-notifications-stats.md)
 
 ## Next.js 16 주의사항
 

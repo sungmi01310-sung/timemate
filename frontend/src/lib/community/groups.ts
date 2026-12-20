@@ -96,4 +96,5 @@ export const approveMember = (id: number, memberId: number) => send("POST", `/co
 export const rejectMember = (id: number, memberId: number) => send("POST", `/community/groups/${id}/members/${memberId}/reject`);
 export const closeGroup = (id: number) => send("POST", `/community/groups/${id}/close`);
 export const completeGroup = (id: number) => send("POST", `/community/groups/${id}/complete`);
-export const getMyGroups = (page = 1, pageSize = 10) => get<Page<GroupSummary & { myStatus: MyGroupStatus }>>(`/community/me/groups?page=${page}&pageSize=${pageSize}`);
+export const getMyGroups = (page = 1, pageSize = 10, role?: "OWNER" | "MEMBER") =>
+  get<Page<GroupSummary & { myStatus: MyGroupStatus }>>(`/community/me/groups?page=${page}&pageSize=${pageSize}${role ? `&role=${role}` : ""}`);

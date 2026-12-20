@@ -9,6 +9,11 @@ import { BookingModule } from './module/booking/booking.module.js';
 import { WalletModule } from './module/wallet/wallet.module.js';
 import { ChatModule } from './module/chat/chat.module.js';
 import { CommunityModule } from './module/community/community.module.js';
+import { CalendarModule } from './module/calendar/calendar.module.js';
+import { DashboardModule } from './module/dashboard/dashboard.module.js';
+import { ScheduleModule } from '@nestjs/schedule';
+import { NotificationModule } from './module/notification/notification.module.js';
+import { StatisticsModule } from './module/statistics/statistics.module.js';
 
 @Module({
   imports: [
@@ -20,6 +25,11 @@ import { CommunityModule } from './module/community/community.module.js';
     WalletModule,
     ChatModule,
     CommunityModule,
+    CalendarModule,
+    DashboardModule,
+    ScheduleModule.forRoot(), // STEP 11 — 예약 리마인더·챌린지 알림·알림 유실 복구
+    NotificationModule,
+    StatisticsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

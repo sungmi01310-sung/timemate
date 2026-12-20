@@ -1,9 +1,14 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { MemberCategoryKind, Prisma } from '@prisma/client';
+import { MemberCategoryKind, Prisma, ProfileVisibility } from '@prisma/client';
 import { MemberRepository, type CreateLocalMemberInput, type MemberWithProfile } from '../../repository/member/member.repository.js';
-import type { OnboardingDTO, UpdateMemberDTO } from '../../domain/dto/member.dto.js';
-import type { MemberResponse } from '../../domain/response/member.response.js';
+import type { OnboardingDTO, UpdateMemberDTO, UpdateProfileDTO, UpdateSettingsDTO } from '../../domain/dto/member.dto.js';
+import { RedisService } from '../redis/redis.service.js';
+import { toKstIso } from '../../common/util/kst-time.util.js';
+import type { UploadedImageFile } from '../../type/upload.type.js';
+import { ProfileImageStorage } from './profile-image.storage.js';
+import type { MemberResponse, MemberSettingsResponse } from '../../domain/response/member.response.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { NOTIFICATION_PREF_KEYS, readNotificationPrefs } from '../../config/notification.constants.js';
 import { WalletService } from '../wallet/wallet.service.js';
 
 /**
@@ -16,6 +21,8 @@ export class MemberService {
     private readonly memberRepository: MemberRepository,
     private readonly prisma: PrismaService,
     private readonly walletService: WalletService,
+    private readonly profileImages: ProfileImageStorage,
+    private readonly redis: RedisService,
   ) {}
 
   /** Prisma 엔티티 → 응답 DTO (비밀번호·토큰 등은 애초에 포함되지 않음) */
@@ -35,6 +42,9 @@ export class MemberService {
       offerCategories: member.categories.filter((c) => c.kind === MemberCategoryKind.OFFER).map((c) => c.category),
       skills: member.skills.map((s) => s.name),
       offerIntroduction: member.offerIntroduction,
+      learnCategories: member.categories.filter((c) => c.kind === MemberCategoryKind.LEARN).map((c) => c.category),
+      region: member.region,
+      meetingPreference: member.meetingPreference,
       memberCreatedAt: member.memberCreatedAt,
     };
   }
@@ -97,6 +107,95 @@ export class MemberService {
   async saveOnboarding(id: number, dto: OnboardingDTO): Promise<MemberResponse> {
     const updated = await this.memberRepository.replaceOnboarding(id, dto);
     return MemberService.toResponse(updated);
+  }
+
+  /** 마이페이지 프로필 관리 — 보낸 값으로 전체 교체 (카테고리·키워드 포함, 한 트랜잭션) */
+  async updateProfile(id: number, dto: UpdateProfileDTO): Promise<MemberResponse> {
+    if (!(await this.isNicknameAvailable(dto.memberNickname, id))) throw new ConflictException('이미 사용 중인 닉네임입니다.');
+    try {
+      return MemberService.toResponse(await this.memberRepository.replaceProfile(id, dto));
+    } catch (error) {
+      throw this.translateUniqueError(error);
+    }
+  }
+
+  /** 프로필 이미지 교체 — 새 파일 저장 → DB 반영 → 이전 파일 삭제 (DB 실패 시 새 파일을 지운다) */
+  async replaceProfileImage(id: number, file: UploadedImageFile | undefined): Promise<MemberResponse> {
+    const before = await this.memberRepository.findProfileById(id);
+    if (!before) throw new NotFoundException('회원을 찾을 수 없습니다.');
+    const stored = await this.profileImages.save(file);
+    let updated: MemberWithProfile;
+    try {
+      updated = await this.memberRepository.updateProfile(id, { memberProfile: stored });
+    } catch (e) {
+      await this.profileImages.remove(stored);
+      throw e;
+    }
+    await this.profileImages.remove(before.memberProfile);
+    return MemberService.toResponse(updated);
+  }
+
+  async removeProfileImage(id: number): Promise<MemberResponse> {
+    const before = await this.memberRepository.findProfileById(id);
+    if (!before) throw new NotFoundException('회원을 찾을 수 없습니다.');
+    const updated = await this.memberRepository.updateProfile(id, { memberProfile: null });
+    await this.profileImages.remove(before.memberProfile);
+    return MemberService.toResponse(updated);
+  }
+
+  /* ── 계정 설정 (STEP 10) ── */
+
+  async getSettings(id: number): Promise<MemberSettingsResponse> {
+    const [m, hash, activeSessions] = await Promise.all([
+      this.prisma.member.findUnique({
+        where: { id },
+        select: { memberEmail: true, memberName: true, marketingAgreed: true, memberCreatedAt: true, preference: true },
+      }),
+      this.memberRepository.findLocalPasswordById(id),
+      this.redis.countRefreshSessions(id),
+    ]);
+    if (!m) throw new NotFoundException('회원을 찾을 수 없습니다.');
+    return {
+      memberEmail: m.memberEmail,
+      memberName: m.memberName,
+      hasPassword: hash !== null,
+      profileVisibility: m.preference?.profileVisibility ?? ProfileVisibility.PUBLIC,
+      // 저장된 값이 없으면 모두 켜짐 (STEP 10 의 trade 값은 booking·coin 기본값으로 이어받음)
+      notificationPreferences: readNotificationPrefs(m.preference?.notificationPreferences),
+      marketingAgreed: m.marketingAgreed,
+      activeSessions,
+      joinedAt: toKstIso(m.memberCreatedAt),
+    };
+  }
+
+  async updateSettings(id: number, dto: UpdateSettingsDTO): Promise<MemberSettingsResponse> {
+    const pref: Prisma.MemberPreferenceUpdateInput = {};
+    if (dto.profileVisibility) pref.profileVisibility = dto.profileVisibility;
+    if (dto.notificationPreferences) {
+      const cur = await this.prisma.memberPreference.findUnique({ where: { memberId: id }, select: { notificationPreferences: true } });
+      const next = readNotificationPrefs(cur?.notificationPreferences);
+      for (const key of NOTIFICATION_PREF_KEYS) {
+        const v = dto.notificationPreferences[key];
+        if (typeof v === 'boolean') next[key] = v;
+      }
+      pref.notificationPreferences = { ...next };
+    }
+    await this.prisma.$transaction(async (tx) => {
+      if (Object.keys(pref).length) {
+        await tx.memberPreference.upsert({
+          where: { memberId: id },
+          create: { memberId: id, ...(pref as Omit<Prisma.MemberPreferenceUncheckedCreateInput, 'memberId'>) },
+          update: pref,
+        });
+      }
+      if (dto.marketingAgreed !== undefined) {
+        const cur = await tx.member.findUniqueOrThrow({ where: { id }, select: { marketingAgreed: true } });
+        if (cur.marketingAgreed !== dto.marketingAgreed) {
+          await tx.member.update({ where: { id }, data: { marketingAgreed: dto.marketingAgreed, marketingAgreedAt: dto.marketingAgreed ? new Date() : null } });
+        }
+      }
+    });
+    return this.getSettings(id);
   }
 
   /** Prisma Unique 위반(P2002) → 409 Conflict */

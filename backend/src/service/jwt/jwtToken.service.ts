@@ -50,7 +50,8 @@ export class JwtTokenService {
   /** Access Token 발급 (짧은 수명, 최소 정보만) */
   async generateAccessToken(payload: JwtPayload): Promise<string> {
     return this.jwtService.signAsync(
-      { id: payload.id, email: payload.memberEmail, provider: payload.memberProvider, role: payload.memberRole },
+      // iatMs: 밀리초 발급 시각 — 비밀번호 변경 등으로 "이 시각 이전 토큰 무효" 처리할 때 같은 초에 발급된 토큰도 구분 (STEP 10)
+      { id: payload.id, email: payload.memberEmail, provider: payload.memberProvider, role: payload.memberRole, iatMs: Date.now() },
       { secret: this.accessSecret, issuer: this.issuer, expiresIn: this.accessTtl, jwtid: randomUUID() },
     );
   }

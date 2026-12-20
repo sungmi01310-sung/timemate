@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ChatMessageType, Prisma } from '@prisma/client';
 import { PrismaService } from '../../service/prisma/prisma.service.js';
 
-const MEMBER_BRIEF = { select: { id: true, memberNickname: true, memberProfile: true } } as const;
+const MEMBER_BRIEF = { select: { id: true, memberNickname: true, memberProfile: true, memberStatus: true } } as const;
 
 export const ROOM_INCLUDE = {
   booking: {

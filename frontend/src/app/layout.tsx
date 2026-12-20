@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { StoreHydrator } from "@/store/StoreHydrator";
 import { ChatConnection } from "@/components/chat/ChatConnection";
+import { NotificationConnection } from "@/components/notification/NotificationConnection";
 import { Toaster } from "@/components/common";
 import "./globals.css";
 
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <StoreHydrator />
         <ChatConnection />
+        <NotificationConnection />
         {children}
         <Toaster />
       </body>

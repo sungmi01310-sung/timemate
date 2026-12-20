@@ -25,7 +25,7 @@ export function TradeDetail() {
     <div>
       <Link href="/my/trades" className="mb-3 inline-flex items-center gap-1 text-body-sm font-semibold text-fg-muted hover:text-fg">
         <ChevronLeft size={16} aria-hidden />
-        신청 관리
+        거래 관리
       </Link>
       <h1 className="mb-5 text-h1">거래 상세</h1>
 

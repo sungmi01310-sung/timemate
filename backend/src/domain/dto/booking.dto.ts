@@ -59,6 +59,11 @@ export class BookingListQuery {
   @IsIn(Object.values(BookingStatus))
   status?: BookingStatus;
 
+  @ApiPropertyOptional({ enum: ['ACTIVE', 'CANCELLED'], description: '상태 묶음 — ACTIVE: 대기·수락·진행·분쟁 / CANCELLED: 취소·거절 (status 와 함께 쓰면 status 우선)' })
+  @IsOptional()
+  @IsIn(['ACTIVE', 'CANCELLED'])
+  statusGroup?: 'ACTIVE' | 'CANCELLED';
+
   @ApiPropertyOptional({ example: 1, default: 1 })
   @IsOptional()
   @Type(() => Number)

@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { MeetingType, TalentStatus, type Prisma } from '@prisma/client';
+import { MeetingType, ProfileVisibility, TalentStatus, type Prisma } from '@prisma/client';
 import {
   TalentRepository,
   type AvailabilityRow,
@@ -48,7 +48,18 @@ export class TalentService {
 
   // ───────────────────────── 변환 ─────────────────────────
 
-  toSummary(t: TalentWithSummary): TalentSummaryResponse {
+  /**
+   * 제공자 소개 노출 — 회원 설정의 공개 범위(STEP 10)를 따른다. 본인은 항상 본다.
+   * PUBLIC 누구나 / MEMBERS 로그인 회원만 / PRIVATE 본인만 (viewerId 가 없으면 비회원으로 본다)
+   */
+  private visibleIntroduction(t: TalentWithSummary, viewerId?: number) {
+    const v = t.provider.preference?.profileVisibility ?? ProfileVisibility.PUBLIC;
+    if (viewerId === t.provider.id || v === ProfileVisibility.PUBLIC) return t.provider.memberIntroduction;
+    if (v === ProfileVisibility.MEMBERS && viewerId !== undefined) return t.provider.memberIntroduction;
+    return null;
+  }
+
+  toSummary(t: TalentWithSummary, viewerId?: number): TalentSummaryResponse {
     return {
       id: t.id,
       title: t.title,
@@ -65,7 +76,7 @@ export class TalentService {
         id: t.provider.id,
         nickname: t.provider.memberNickname,
         profileImageUrl: t.provider.memberProfile,
-        introduction: t.provider.memberIntroduction,
+        introduction: this.visibleIntroduction(t, viewerId),
       },
       createdAt: toKstIso(t.createdAt),
       updatedAt: toKstIso(t.updatedAt),
@@ -73,7 +84,7 @@ export class TalentService {
   }
 
   toDetail(t: TalentWithDetail, viewerId?: number): TalentDetailResponse {
-    return Object.assign(this.toSummary(t), {
+    return Object.assign(this.toSummary(t, viewerId), {
       description: t.description,
       offerings: asStringArray(t.offerings),
       targets: asStringArray(t.targets),
@@ -192,6 +203,15 @@ export class TalentService {
     await this.talentRepository.deactivate(id);
   }
 
+  /**
+   * 공개·비공개 전환 (STEP 10) — 비공개로 바꿔도 기존 신청·거래·정산은 그대로 진행된다 (새 신청만 막힘).
+   * 본인 재능만 바꿀 수 있다.
+   */
+  async setStatus(id: number, memberId: number, status: TalentStatus) {
+    await this.getOwned(id, memberId);
+    return this.toDetail(await this.talentRepository.setStatus(id, status), memberId);
+  }
+
   /** 이미지 교체: 새 파일 저장 → DB 반영 → 이전 파일 삭제 (DB 실패 시 새 파일 정리) */
   async replaceImage(id: number, memberId: number, file: UploadedImageFile | undefined) {
     const talent = await this.getOwned(id, memberId);
@@ -261,7 +281,7 @@ export class TalentService {
   }
 
   async myTalents(memberId: number) {
-    return (await this.talentRepository.findByProvider(memberId)).map((t) => this.toSummary(t));
+    return (await this.talentRepository.findByProvider(memberId)).map((t) => this.toSummary(t, memberId));
   }
 
   /** 비활성 재능은 소유자에게만 보인다 (다른 사람에게는 404) */

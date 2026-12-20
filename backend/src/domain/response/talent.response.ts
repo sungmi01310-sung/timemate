@@ -174,3 +174,39 @@ export class TalentAvailabilityResponse {
   @ApiProperty({ type: [AvailabilityDayResponse] })
   days: AvailabilityDayResponse[];
 }
+
+/** 저장한 재능 — 저장 시각 포함 (STEP 10) */
+export class SavedTalentResponse extends TalentSummaryResponse {
+  @ApiProperty({ example: '2026-12-20T10:00:00+09:00' })
+  savedAt: string;
+}
+
+export class SavedTalentPageResponse {
+  @ApiProperty({ type: [SavedTalentResponse] })
+  items: SavedTalentResponse[];
+
+  @ApiProperty({ example: 3 })
+  total: number;
+
+  @ApiProperty({ example: 1 })
+  page: number;
+
+  @ApiProperty({ example: 10 })
+  pageSize: number;
+
+  @ApiProperty({ example: 1 })
+  totalPages: number;
+}
+
+export class TalentBookmarkIdsResponse {
+  @ApiProperty({ example: [3, 7], type: [Number] })
+  ids: number[];
+}
+
+export class TalentBookmarkStateResponse {
+  @ApiProperty({ example: 3 })
+  talentId: number;
+
+  @ApiProperty({ example: true })
+  bookmarked: boolean;
+}

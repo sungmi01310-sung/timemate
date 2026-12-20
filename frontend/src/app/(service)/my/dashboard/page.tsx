@@ -1,7 +1,6 @@
-import { ComingSoon } from "@/components/layout/ComingSoon";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "대시보드" };
-
+/** 예전 주소 — 대시보드는 /my 로 옮겼다 (STEP 10) */
 export default function Page() {
-  return <ComingSoon contained={false} title="대시보드" step={10} />;
+  redirect("/my");
 }

@@ -48,6 +48,7 @@ export class ReactionService {
     const likeCount = await this.reactionRepository.likePost(postId, memberId);
     await this.cache.invalidate('popular-posts');
     this.events.emit('post.updated', { postId, kind: 'counts', likeCount });
+    this.events.emit('notify.postLiked', { postId, likerId: memberId });
     return { liked: true, likeCount };
   }
 

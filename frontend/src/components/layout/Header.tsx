@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Bell, Coins, LayoutDashboard, LogOut, Menu, Settings, User } from "lucide-react";
+import { Coins, LayoutDashboard, LogOut, Menu, Settings, User } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { Avatar, Button, Dropdown } from "@/components/common";
 import { useAuthStore } from "@/store/authStore";
 import { useWallet } from "@/store/walletStore";
-import { useUnreadCount } from "@/store/notificationStore";
+import { NotificationBell } from "@/components/notification/NotificationBell";
 import { useChatStore } from "@/store/chatStore";
 import { toast } from "@/store/toastStore";
 import { MAIN_NAV, isActive } from "@/lib/nav";
@@ -35,7 +35,6 @@ function HeaderInner({ pathname }: { pathname: string | null }) {
   const status = useAuthStore((s) => s.status);
   const logout = useAuthStore((s) => s.logout);
   const wallet = useWallet(user?.id);
-  const unread = useUnreadCount();
   const chatUnread = useChatStore((s) => s.unreadTotal);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -103,14 +102,7 @@ function HeaderInner({ pathname }: { pathname: string | null }) {
                 )}
               </Link>
 
-              <Link href="/notifications" aria-label={`알림, 읽지 않음 ${unread}개`} className={iconBtn}>
-                <Bell size={20} />
-                {unread > 0 && (
-                  <span className="absolute top-1 right-0.5 min-w-[18px] rounded-full border-2 border-navy bg-error px-1 text-center text-[10px] leading-[14px] font-bold text-white">
-                    {unread > 9 ? "9+" : unread}
-                  </span>
-                )}
-              </Link>
+              <NotificationBell />
 
               <div className="hidden lg:block">
                 <Dropdown
@@ -124,9 +116,9 @@ function HeaderInner({ pathname }: { pathname: string | null }) {
                     </div>
                   }
                   items={[
-                    { label: "마이페이지", href: "/my", icon: <User size={16} /> },
-                    { label: "대시보드", href: "/my/dashboard", icon: <LayoutDashboard size={16} /> },
-                    { label: "설정", href: "/my/settings", icon: <Settings size={16} /> },
+                    { label: "대시보드", href: "/my", icon: <LayoutDashboard size={16} /> },
+                    { label: "프로필 관리", href: "/my/profile", icon: <User size={16} /> },
+                    { label: "계정 설정", href: "/my/settings", icon: <Settings size={16} /> },
                     { type: "divider" },
                     { label: "로그아웃", onSelect: () => void handleLogout(), icon: <LogOut size={16} /> },
                   ]}

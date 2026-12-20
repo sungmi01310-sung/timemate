@@ -13,6 +13,7 @@ export const LEDGER_KEY = {
   refund: (bookingId: number) => `refund:${bookingId}`,
   settleOut: (bookingId: number) => `settle-out:${bookingId}`,
   settleIn: (bookingId: number) => `settle-in:${bookingId}`,
+  withdrawForfeit: (memberId: number) => `withdraw:forfeit:${memberId}`,
 };
 
 /** 원장 조회 필터 (화면 용어 → LedgerType) */

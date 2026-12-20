@@ -115,10 +115,10 @@ export class GroupRepository {
   }
 
   /** 내 모임 (모임장 + 참여 중 + 신청 중) */
-  async findMine(memberId: number, skip: number, take: number) {
-    const where = {
-      members: { some: { memberId, status: { in: [StudyMemberStatus.APPROVED, StudyMemberStatus.PENDING] } } },
-    } satisfies Prisma.StudyGroupWhereInput;
+  async findMine(memberId: number, skip: number, take: number, role?: 'OWNER' | 'MEMBER') {
+    const mine: Prisma.StudyGroupMemberWhereInput = { memberId, status: { in: [StudyMemberStatus.APPROVED, StudyMemberStatus.PENDING] } };
+    if (role) mine.role = role === 'OWNER' ? StudyMemberRole.OWNER : StudyMemberRole.MEMBER;
+    const where = { members: { some: mine } } satisfies Prisma.StudyGroupWhereInput;
     const [items, total] = await this.prisma.$transaction([
       this.prisma.studyGroup.findMany({
         where,

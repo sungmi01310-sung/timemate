@@ -3,7 +3,7 @@ import { Prisma, type BookingStatus } from '@prisma/client';
 import { PrismaService } from '../../service/prisma/prisma.service.js';
 import { writeSystemMessage } from '../chat/chat-system.writer.js';
 
-const MEMBER_BRIEF = { select: { id: true, memberNickname: true, memberProfile: true } } as const;
+const MEMBER_BRIEF = { select: { id: true, memberNickname: true, memberProfile: true, memberStatus: true } } as const;
 
 export const BOOKING_INCLUDE = {
   talent: { select: { id: true, category: true, imageUrl: true, status: true } },

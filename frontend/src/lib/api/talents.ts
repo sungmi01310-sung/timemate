@@ -283,6 +283,21 @@ export const updateTalent = async (id: string, input: Partial<TalentInput>) =>
 
 export const deactivateTalent = (id: string) => send<undefined>("DELETE", `/talents/${id}`);
 
+/** 공개(ACTIVE)·비공개(INACTIVE) 전환 — 진행 중인 거래는 그대로 유지된다 (STEP 10) */
+export const setTalentStatus = async (id: string, status: "ACTIVE" | "INACTIVE") =>
+  toDetail(await send<ApiTalentDetail>("PATCH", `/talents/${id}/status`, { status }));
+
+/* ── 저장한 재능 (관심 재능, STEP 10) — 서버 tbl_talent_bookmark ── */
+
+export const getBookmarkedTalentIds = async () => (await get<{ ids: number[] }>("/talents/bookmarks/ids")).ids.map(String);
+export const bookmarkTalent = (id: string) => send<{ talentId: number; bookmarked: boolean }>("PUT", `/talents/${id}/bookmark`);
+export const unbookmarkTalent = (id: string) => send<{ talentId: number; bookmarked: boolean }>("DELETE", `/talents/${id}/bookmark`);
+export type SavedTalent = TalentWithProvider & { savedAt: string };
+export async function getSavedTalents(page = 1, pageSize = 12) {
+  const p = await get<ApiPage<ApiTalentSummary & { savedAt: string }>>(`/talents/bookmarks?page=${page}&pageSize=${pageSize}`);
+  return { items: p.items.map((t): SavedTalent => ({ ...toTalent(t), savedAt: t.savedAt })), total: p.total, page: p.page, totalPages: Math.max(1, p.totalPages) };
+}
+
 /** 대표 이미지 업로드 — multipart/form-data, 필드명 image */
 export async function uploadTalentImage(id: string, file: File) {
   const form = new FormData();
@@ -301,5 +316,4 @@ export async function getPopularKeywords() {
   return mockDelay(mockPopularKeywords, 150);
 }
 
-/** [MOCK] 관심 재능 초기값 — 관심 API 가 없어 브라우저 메모리에만 저장 (mock 재능 id 는 더 이상 사용하지 않음) */
-export const INITIAL_LIKED_IDS: string[] = [];
+

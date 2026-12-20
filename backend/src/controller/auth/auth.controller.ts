@@ -1,8 +1,9 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query, Req, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Patch, Post, Query, Req, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiBody, ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { AuthService } from '../../service/auth/auth.service.js';
+import { WithdrawalService } from '../../service/auth/withdrawal.service.js';
 import { LocalAuthGuard } from '../../module/auth/guard/local-auth.guard.js';
 import { JwtAuthGuard } from '../../module/auth/guard/jwt-auth.guard.js';
 import { CurrentMember } from '../../decorator/current-member.decorator.js';
@@ -16,11 +17,13 @@ import {
   RegisterDTO,
   ResetPasswordDTO,
   ResetTokenQuery,
+  ChangePasswordDTO,
+  WithdrawDTO,
 } from '../../domain/dto/auth.dto.js';
-import { AvailabilityResponse, MemberResponse, ResetTokenStatusResponse } from '../../domain/response/member.response.js';
+import { AvailabilityResponse, MemberResponse, ResetTokenStatusResponse, WithdrawalPreviewResponse } from '../../domain/response/member.response.js';
 import { ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from '../../config/auth.constants.js';
 import type { AuthMember, LocalAuthRequest } from '../../type/auth.type.js';
-import { clearAuthCookies, setAuthCookies } from './auth-cookie.js';
+import { clearAuthCookies, setAccessCookie, setAuthCookies } from './auth-cookie.js';
 
 const cookie = (req: Request, name: string) => (req.cookies as Record<string, string | undefined> | undefined)?.[name];
 
@@ -36,6 +39,7 @@ export class AuthController {
 
   constructor(
     private readonly authService: AuthService,
+    private readonly withdrawalService: WithdrawalService,
     config: ConfigService,
   ) {
     this.secureCookie = config.get<string>('COOKIE_SECURE') === 'true';
@@ -101,6 +105,67 @@ export class AuthController {
     await this.authService.logout(cookie(req, ACCESS_TOKEN_COOKIE), cookie(req, REFRESH_TOKEN_COOKIE));
     clearAuthCookies(res, this.secureCookie);
     return new ApiResponse(true, '로그아웃되었습니다.');
+  }
+
+  @ApiOperation({
+    summary: '비밀번호 변경 (로그인 상태)',
+    description: '현재 비밀번호 확인 후 변경합니다. 모든 기기에서 로그아웃되고, 지금 기기에는 새 토큰을 발급해 로그인 상태를 유지합니다.',
+  })
+  @ApiCookieAuth('accessToken')
+  @ApiWrappedResponse(200, '변경 완료 (Set-Cookie)', undefined, '비밀번호가 변경되었습니다. 다른 기기에서는 다시 로그인해야 해요.')
+  @ApiErrorResponse(400, '현재 비밀번호 불일치 / 정책 위반 / 확인 불일치')
+  @ApiErrorResponse(401, '로그인 필요', '로그인이 필요합니다.')
+  @ApiErrorResponse(429, '확인 시도 초과')
+  @UseGuards(JwtAuthGuard)
+  @Patch('password')
+  async changePassword(@CurrentMember() member: AuthMember, @Body() dto: ChangePasswordDTO, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const tokens = await this.authService.changePassword(member, dto, cookie(req, REFRESH_TOKEN_COOKIE));
+    if ('refreshToken' in tokens) setAuthCookies(res, tokens, this.secureCookie);
+    else setAccessCookie(res, tokens, this.secureCookie);
+    return new ApiResponse(true, '비밀번호가 변경되었습니다. 다른 기기에서는 다시 로그인해야 해요.');
+  }
+
+  @ApiOperation({ summary: '다른 기기 모두 로그아웃', description: '지금 기기를 제외한 모든 로그인 세션을 끊습니다. 다른 기기의 accessToken 도 즉시 무효가 됩니다.' })
+  @ApiCookieAuth('accessToken')
+  @ApiWrappedResponse(200, '완료 (Set-Cookie)', undefined, '다른 기기에서 모두 로그아웃했어요.')
+  @ApiErrorResponse(401, '로그인 필요 / 세션 만료', '로그인이 만료되었습니다. 다시 로그인해 주세요.')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  @Post('logout-others')
+  async logoutOthers(@CurrentMember() member: AuthMember, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    setAccessCookie(res, await this.authService.logoutOtherDevices(member, cookie(req, REFRESH_TOKEN_COOKIE)), this.secureCookie);
+    return new ApiResponse(true, '다른 기기에서 모두 로그아웃했어요.');
+  }
+
+  @ApiOperation({ summary: '탈퇴 전 확인', description: '탈퇴를 막는 사유(끝나지 않은 거래·잠긴 코인·운영 중인 모임)와 소멸될 코인을 알려 줍니다.' })
+  @ApiCookieAuth('accessToken')
+  @ApiWrappedResponse(200, '조회 성공', WithdrawalPreviewResponse)
+  @ApiErrorResponse(401, '로그인 필요')
+  @UseGuards(JwtAuthGuard)
+  @Get('withdrawal')
+  async withdrawalPreview(@CurrentMember() member: AuthMember) {
+    return new ApiResponse(true, '탈퇴 전 확인 정보입니다.', await this.withdrawalService.preview(member.id));
+  }
+
+  @ApiOperation({
+    summary: '회원 탈퇴',
+    description:
+      '확인 문구 "탈퇴합니다" 필수, 이메일 가입 회원은 비밀번호도 필요합니다. 끝나지 않은 거래·잠긴 코인·운영 중인 모임이 있으면 409. ' +
+      '남은 코인은 소멸(원장 기록)되고 개인정보는 비식별화됩니다. 거래·정산·채팅 기록은 보존됩니다.',
+  })
+  @ApiCookieAuth('accessToken')
+  @ApiBody({ type: WithdrawDTO })
+  @ApiWrappedResponse(200, '탈퇴 완료', undefined, '탈퇴가 완료되었어요.')
+  @ApiErrorResponse(400, '확인 문구·비밀번호 누락')
+  @ApiErrorResponse(401, '비밀번호 불일치 / 로그인 필요')
+  @ApiErrorResponse(409, '탈퇴할 수 없는 상태')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  @Post('withdrawal')
+  async withdraw(@CurrentMember() member: AuthMember, @Body() dto: WithdrawDTO, @Res({ passthrough: true }) res: Response) {
+    await this.withdrawalService.withdraw(member, dto);
+    clearAuthCookies(res, this.secureCookie);
+    return new ApiResponse(true, '탈퇴가 완료되었어요. 그동안 TIMEMATE와 함께해 주셔서 고마워요.');
   }
 
   @ApiOperation({ summary: '내 정보 조회', description: '로그인 필요. accessToken 쿠키 또는 Authorization: Bearer 로 인증합니다.' })

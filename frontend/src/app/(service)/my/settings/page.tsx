@@ -1,7 +1,8 @@
-import { ComingSoon } from "@/components/layout/ComingSoon";
+import type { Metadata } from "next";
+import { AccountSettings } from "@/components/my/AccountSettings";
 
-export const metadata = { title: "설정" };
+export const metadata: Metadata = { title: "계정 설정" };
 
 export default function Page() {
-  return <ComingSoon contained={false} title="설정" step={10} />;
+  return <AccountSettings />;
 }

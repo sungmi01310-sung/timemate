@@ -184,7 +184,10 @@ export type NotificationType =
   | "coin"
   | "community"
   | "follow"
-  | "group";
+  | "group"
+  | "challenge"
+  | "reminder"
+  | "system";
 
 export interface AppNotification {
   id: ID;

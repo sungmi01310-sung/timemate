@@ -30,6 +30,7 @@ import { CATEGORIES, categoryLabel } from "@/types";
 import { useAuthStore } from "@/store/authStore";
 import { useWallet } from "@/store/walletStore";
 import { useLikeStore } from "@/store/likeStore";
+import { ApiError } from "@/lib/api/client";
 import { toast } from "@/store/toastStore";
 import { FilterPanel } from "./FilterPanel";
 import { LAST_SEARCH_KEY, useTalentQuery } from "./useTalentQuery";
@@ -75,12 +76,16 @@ export function TalentSearchPage() {
     update({ q: input.trim() }, true);
   };
 
-  const onToggleLike = (id: string) => {
+  const onToggleLike = async (id: string) => {
     if (!user) {
       toast.info("로그인 후 관심 재능을 저장할 수 있어요.");
       return;
     }
-    toast.show(toggleLike(id) ? "관심 재능에 추가했어요." : "관심 재능에서 뺐어요.");
+    try {
+      toast.show((await toggleLike(id)) ? "관심 재능에 저장했어요." : "관심 재능에서 뺐어요.");
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "관심 재능을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    }
   };
 
   const goPage = (page: number) => {

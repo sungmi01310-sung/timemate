@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { AuthProvider, MemberCategoryKind, type Prisma, type TalentCategory } from '@prisma/client';
+import { AuthProvider, MemberCategoryKind, type MeetingType, type Prisma, type TalentCategory } from '@prisma/client';
 import { PrismaService } from '../../service/prisma/prisma.service.js';
 
 /** 회원 조회 시 함께 가져올 관계 (비밀번호가 담긴 socials 는 필요한 곳에서만 별도 조회) */
@@ -81,6 +81,15 @@ export class MemberRepository {
     return this.prisma.member.findUnique({ where: { memberEmail }, select: { id: true, memberStatus: true } });
   }
 
+  /** 이메일 가입(LOCAL) 비밀번호 해시 — 소셜 전용 회원이면 null */
+  async findLocalPasswordById(memberId: number) {
+    const a = await this.prisma.authAccount.findUnique({
+      where: { memberId_memberProvider: { memberId, memberProvider: AuthProvider.LOCAL } },
+      select: { memberPassword: true },
+    });
+    return a?.memberPassword ?? null;
+  }
+
   async findStatusById(id: number) {
     return this.prisma.member.findUnique({ where: { id }, select: { id: true, memberEmail: true, memberRole: true, memberStatus: true } });
   }
@@ -97,6 +106,45 @@ export class MemberRepository {
     return this.prisma.authAccount.update({
       where: { memberId_memberProvider: { memberId, memberProvider: AuthProvider.LOCAL } },
       data: { memberPassword: hashedPassword },
+    });
+  }
+
+  /** 프로필 전체 교체 (STEP 10) — 카테고리 3종·키워드를 지우고 다시 저장, 중간 실패 시 전부 롤백 */
+  async replaceProfile(
+    memberId: number,
+    data: {
+      memberNickname: string;
+      memberIntroduction?: string;
+      offerIntroduction?: string;
+      interests: TalentCategory[];
+      offerCategories: TalentCategory[];
+      learnCategories: TalentCategory[];
+      skills: string[];
+      region?: string;
+      meetingPreference?: MeetingType | null;
+    },
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.memberCategory.deleteMany({ where: { memberId } });
+      const rows = [
+        ...data.interests.map((category) => ({ memberId, category, kind: MemberCategoryKind.INTEREST })),
+        ...data.offerCategories.map((category) => ({ memberId, category, kind: MemberCategoryKind.OFFER })),
+        ...data.learnCategories.map((category) => ({ memberId, category, kind: MemberCategoryKind.LEARN })),
+      ];
+      if (rows.length) await tx.memberCategory.createMany({ data: rows });
+      await tx.memberSkill.deleteMany({ where: { memberId } });
+      if (data.skills.length) await tx.memberSkill.createMany({ data: data.skills.map((name) => ({ memberId, name })) });
+      return tx.member.update({
+        where: { id: memberId },
+        data: {
+          memberNickname: data.memberNickname,
+          memberIntroduction: data.memberIntroduction || null,
+          offerIntroduction: data.offerIntroduction || null,
+          region: data.region || null,
+          meetingPreference: data.meetingPreference ?? null,
+        },
+        include: MEMBER_PROFILE_INCLUDE,
+      });
     });
   }
 

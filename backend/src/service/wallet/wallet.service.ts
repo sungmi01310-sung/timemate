@@ -88,6 +88,28 @@ export class WalletService {
     return true;
   }
 
+  /**
+   * 회원 탈퇴 — 남은 사용 가능 코인 소멸 (STEP 10 승인 정책). 호출 전에 lockWallets 필요.
+   * 잠긴 코인이 있으면 탈퇴할 수 없다 (호출자가 먼저 확인하지만 여기서도 한 번 더 막는다).
+   * 원장에 WITHDRAWAL_FORFEIT 으로 남기며, 회원당 1회 (idempotencyKey). 소멸한 코인 수를 반환
+   */
+  async forfeitForWithdrawal(tx: Tx, memberId: number) {
+    const wallet = await this.ensureWallet(memberId, tx);
+    const w = await tx.wallet.findUniqueOrThrow({ where: { id: wallet.id } });
+    if (w.lockedBalance > 0) throw new ConflictException('잠긴 코인이 있어 탈퇴할 수 없어요.');
+    if (w.availableBalance === 0) return 0;
+    const updated = await tx.wallet.updateMany({ where: { id: w.id, availableBalance: w.availableBalance }, data: { availableBalance: 0 } });
+    if (updated.count === 0) throw new ConflictException('코인 잔액이 바뀌었어요. 다시 시도해 주세요.');
+    await this.writeLedger(tx, w.id, {
+      type: LedgerType.WITHDRAWAL_FORFEIT,
+      availableDelta: -w.availableBalance,
+      lockedDelta: 0,
+      description: `회원 탈퇴 · 남은 코인 ${w.availableBalance} TC 소멸`,
+      idempotencyKey: LEDGER_KEY.withdrawForfeit(memberId),
+    });
+    return w.availableBalance;
+  }
+
   /** 거래 확정: 사용 가능 → 잠금 (호출 전에 lockWallets 필요) */
   async lockForBooking(tx: Tx, p: { bookingId: number; memberId: number; amount: number; title: string }) {
     const wallet = await tx.wallet.findUniqueOrThrow({ where: { memberId: p.memberId } });

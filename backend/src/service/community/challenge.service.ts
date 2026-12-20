@@ -4,7 +4,7 @@ import { ChallengeRepository, type ChallengeRow } from '../../repository/communi
 import { CommunityImageStorage } from './community-image.storage.js';
 import { CommunityEvents } from './community.events.js';
 import type { ChallengeListQuery, CheckInDTO, CreateChallengeDTO } from '../../domain/dto/challenge.dto.js';
-import type { MyActivityQuery } from '../../domain/dto/community.dto.js';
+import type { MyActivityQuery, MyChallengeQuery } from '../../domain/dto/community.dto.js';
 import type {
   ChallengeDetailResponse,
   ChallengePageResponse,
@@ -226,11 +226,11 @@ export class ChallengeService {
     };
   }
 
-  async myChallenges(memberId: number, query: MyActivityQuery): Promise<MyChallengePageResponse> {
+  async myChallenges(memberId: number, query: MyChallengeQuery): Promise<MyChallengePageResponse> {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? POST_PAGE_SIZE;
     const today = todayKst();
-    const { items, total } = await this.challengeRepository.findMine(memberId, (page - 1) * pageSize, pageSize);
+    const { items, total } = await this.challengeRepository.findMine(memberId, (page - 1) * pageSize, pageSize, query.state && { state: query.state, today: dateKeyToDbDate(today) });
     return {
       items: items.map((c) => {
         const count = c.participants[0]?._count.checkIns ?? 0;

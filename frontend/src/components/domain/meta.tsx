@@ -19,6 +19,9 @@ import {
   Users,
   XCircle,
   type LucideIcon,
+  AlarmClock,
+  ShieldCheck,
+  Trophy,
 } from "lucide-react";
 import type { CategoryId, NotificationType, TradeStatus } from "@/types";
 import type { BadgeTone } from "@/components/common";
@@ -57,6 +60,9 @@ export const NOTIFICATION_ICON: Record<NotificationType, LucideIcon> = {
   community: Heart,
   follow: UserPlus,
   group: Users,
+  challenge: Trophy,
+  reminder: AlarmClock,
+  system: ShieldCheck,
 };
 
 export const FallbackBell = Bell;

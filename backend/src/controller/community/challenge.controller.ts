@@ -7,7 +7,7 @@ import { CurrentMember } from '../../decorator/current-member.decorator.js';
 import { ApiResponse } from '../../common/dto/api-response.dto.js';
 import { ApiErrorResponse, ApiWrappedResponse } from '../../common/swagger/api-wrapped-response.js';
 import { ChallengeListQuery, CheckInDTO, CreateChallengeDTO } from '../../domain/dto/challenge.dto.js';
-import { MyActivityQuery } from '../../domain/dto/community.dto.js';
+import { MyActivityQuery, MyChallengeQuery } from '../../domain/dto/community.dto.js';
 import {
   ChallengeDetailResponse,
   ChallengePageResponse,
@@ -96,7 +96,7 @@ export class ChallengeController {
   @ApiWrappedResponse(200, '목록', MyChallengePageResponse)
   @UseGuards(JwtAuthGuard)
   @Get('me/challenges')
-  async myChallenges(@Query() query: MyActivityQuery, @CurrentMember() member: AuthMember) {
+  async myChallenges(@Query() query: MyChallengeQuery, @CurrentMember() member: AuthMember) {
     return new ApiResponse(true, '내 챌린지입니다.', await this.challengeService.myChallenges(member.id, query));
   }
 }

@@ -23,7 +23,7 @@ export interface ApiWallet {
   updatedAt: string;
 }
 
-export type LedgerType = "INITIAL_GRANT" | "LOCK" | "REFUND" | "SETTLE_SPEND" | "SETTLE_EARN";
+export type LedgerType = "INITIAL_GRANT" | "LOCK" | "REFUND" | "SETTLE_SPEND" | "SETTLE_EARN" | "WITHDRAWAL_FORFEIT";
 export type LedgerFilter = "earn" | "spend" | "lock" | "refund" | "grant";
 
 export interface LedgerEntry {
@@ -92,18 +92,19 @@ export const walletApi = {
 
 /** 원장 항목 표시 정보 */
 export const LEDGER_META: Record<LedgerType, { label: string; tone: "accent" | "neutral" | "navy" | "info" | "success" }> = {
-  INITIAL_GRANT: { label: "가입 지급", tone: "success" },
-  LOCK: { label: "잠금", tone: "navy" },
+  INITIAL_GRANT: { label: "초기 지급", tone: "success" },
+  LOCK: { label: "LOCK", tone: "navy" },
   REFUND: { label: "반환", tone: "info" },
   SETTLE_SPEND: { label: "사용", tone: "neutral" },
   SETTLE_EARN: { label: "적립", tone: "accent" },
+  WITHDRAWAL_FORFEIT: { label: "탈퇴 소멸", tone: "neutral" },
 };
 
 export const LEDGER_FILTERS: { value: LedgerFilter | ""; label: string }[] = [
   { value: "", label: "전체" },
   { value: "earn", label: "적립" },
   { value: "spend", label: "사용" },
-  { value: "lock", label: "잠금" },
+  { value: "lock", label: "LOCK" },
   { value: "refund", label: "반환" },
-  { value: "grant", label: "가입 지급" },
+  { value: "grant", label: "초기 지급" },
 ];

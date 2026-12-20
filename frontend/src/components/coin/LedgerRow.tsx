@@ -15,6 +15,8 @@ function amountOf(e: LedgerEntry) {
       return { text: `${e.lockedDelta} TC 잠금`, plus: false };
     case "SETTLE_SPEND":
       return { text: `${e.lockedDelta} TC`, plus: false };
+    case "WITHDRAWAL_FORFEIT":
+      return { text: `${e.availableDelta} TC 소멸`, plus: false };
   }
 }
 

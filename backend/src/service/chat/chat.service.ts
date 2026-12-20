@@ -4,6 +4,7 @@ import { ChatRepository, type MessageRow, type RoomWithRelations } from '../../r
 import { RedisService } from '../redis/redis.service.js';
 import { PresenceRegistry } from './presence.registry.js';
 import { toKstIso } from '../../common/util/kst-time.util.js';
+import { displayNickname } from '../../common/util/display-name.util.js';
 import {
   ACTIVE_CHAT_BOOKING_STATUSES,
   CHAT_MESSAGE_MAX,
@@ -69,7 +70,7 @@ export class ChatService {
       id: room.id,
       bookingId: b.id,
       myRole: isRequester ? 'REQUESTER' : 'PROVIDER',
-      counterpart: { id: other.id, nickname: other.memberNickname, profileImageUrl: other.memberProfile },
+      counterpart: { id: other.id, nickname: displayNickname(other), profileImageUrl: other.memberProfile },
       booking: {
         id: b.id,
         status: b.status,

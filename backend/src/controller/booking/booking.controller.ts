@@ -49,6 +49,13 @@ export class BookingController {
     return new ApiResponse(true, '보낸 신청 목록입니다.', await this.bookingService.list(member.id, 'REQUESTER', query));
   }
 
+  @ApiOperation({ summary: '내 거래 전체 목록', description: '받은 신청 + 보낸 신청 (최신 신청순). status 또는 statusGroup 으로 거를 수 있습니다.' })
+  @ApiWrappedResponse(200, '목록', BookingPageResponse)
+  @Get('all')
+  async all(@CurrentMember() member: AuthMember, @Query() query: BookingListQuery) {
+    return new ApiResponse(true, '거래 목록입니다.', await this.bookingService.list(member.id, 'ALL', query));
+  }
+
   @ApiOperation({ summary: '받은 신청 목록', description: '내 재능에 들어온 신청 (최신 신청순)' })
   @ApiWrappedResponse(200, '목록', BookingPageResponse)
   @Get('received')

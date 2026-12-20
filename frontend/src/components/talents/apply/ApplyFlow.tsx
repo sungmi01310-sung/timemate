@@ -40,7 +40,7 @@ export function ApplyFlow() {
   } else if (!detail.data || detail.data.status !== "ACTIVE") {
     blocked = <EmptyState icon={<FileQuestion size={24} />} title="신청할 수 없는 재능이에요" description="존재하지 않거나 비활성화된 재능이에요." action={<Button href="/talents">재능 찾기</Button>} />;
   } else if (detail.data.isOwner) {
-    blocked = <EmptyState icon={<Lock size={24} />} title="내가 등록한 재능은 신청할 수 없어요" action={<Button href="/my/trades?box=received">받은 신청 보기</Button>} />;
+    blocked = <EmptyState icon={<Lock size={24} />} title="내가 등록한 재능은 신청할 수 없어요" action={<Button href="/my/trades?tab=received">받은 신청 보기</Button>} />;
   }
 
   return (
@@ -108,7 +108,7 @@ function ApplyForm({ talent }: { talent: TalentDetailResponse }) {
         <p className="text-fg-secondary">
           아직 예약이 확정된 것은 아니에요.
           <br />
-          <strong>{done.provider.nickname}</strong>님이 수락하면 신청 관리에서 확인할 수 있어요.
+          <strong>{done.provider.nickname}</strong>님이 수락하면 거래 관리에서 확인할 수 있어요.
         </p>
         <dl className="w-full rounded-lg bg-gray-100 p-4 text-left text-body-sm">
           <div className="flex justify-between gap-3 py-1">
@@ -125,7 +125,7 @@ function ApplyForm({ talent }: { talent: TalentDetailResponse }) {
           </div>
         </dl>
         <div className="mt-2 flex w-full flex-col gap-2 sm:flex-row">
-          <Button href="/my/trades?box=sent" fullWidth>
+          <Button href="/my/trades?tab=sent" fullWidth>
             보낸 신청 보기
           </Button>
           <Button href="/talents" variant="outline" fullWidth>

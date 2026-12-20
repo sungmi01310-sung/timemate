@@ -1,5 +1,6 @@
 import {
-  BarChart3,
+  ChartNoAxesColumn,
+  Bookmark,
   CalendarDays,
   Coins,
   FileText,
@@ -40,17 +41,20 @@ export const MOBILE_NAV: NavItem[] = [
   { href: "/my", label: "MY", icon: User },
 ];
 
-/** 마이페이지 사이드바 */
+/**
+ * 마이페이지 사이드바 (STEP 10) — /my 가 대시보드.
+ * 메뉴를 숨기는 것은 화면 정리일 뿐이고, 접근 권한은 서버가 JWT 로 판단한다 ((service) 그룹 + API 가드).
+ */
 export const MY_NAV: NavItem[] = [
-  { href: "/my", label: "프로필", icon: User },
-  { href: "/my/dashboard", label: "대시보드", icon: LayoutDashboard },
-  { href: "/my/talents", label: "내 재능", icon: Sparkles },
+  { href: "/my", label: "대시보드", icon: LayoutDashboard },
   { href: "/my/calendar", label: "캘린더", icon: CalendarDays },
-  { href: "/my/trades", label: "신청 관리", icon: ReceiptText },
+  { href: "/my/talents", label: "나의 재능", icon: Sparkles },
+  { href: "/my/trades", label: "거래 관리", icon: ReceiptText },
   { href: "/my/coin", label: "Time Coin", icon: Coins },
-  { href: "/my/stats", label: "가계부·통계", icon: BarChart3 },
-  { href: "/my/posts", label: "내 활동", icon: FileText },
-  { href: "/my/settings", label: "설정", icon: Settings },
+  { href: "/my/stats", label: "성장 통계", icon: ChartNoAxesColumn },
+  { href: "/my/community", label: "커뮤니티 활동", icon: FileText },
+  { href: "/my/bookmarks", label: "저장한 콘텐츠", icon: Bookmark },
+  { href: "/my/settings", label: "계정 설정", icon: Settings },
 ];
 
 /** 푸터 정책·고객지원 링크 */

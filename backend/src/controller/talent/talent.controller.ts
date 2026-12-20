@@ -17,17 +17,22 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { TalentService } from '../../service/talent/talent.service.js';
+import { TalentBookmarkService } from '../../service/talent/talent-bookmark.service.js';
+import { MyActivityQuery } from '../../domain/dto/community.dto.js';
 import { JwtAuthGuard } from '../../module/auth/guard/jwt-auth.guard.js';
 import { OptionalJwtAuthGuard } from '../../module/auth/guard/optional-jwt-auth.guard.js';
 import { CurrentMember } from '../../decorator/current-member.decorator.js';
 import { ApiResponse } from '../../common/dto/api-response.dto.js';
 import { ApiErrorResponse, ApiWrappedResponse } from '../../common/swagger/api-wrapped-response.js';
-import { AvailabilityQuery, CreateTalentDTO, TalentSearchQuery, UpdateTalentDTO } from '../../domain/dto/talent.dto.js';
+import { AvailabilityQuery, CreateTalentDTO, TalentSearchQuery, TalentStatusDTO, UpdateTalentDTO } from '../../domain/dto/talent.dto.js';
 import {
   RegionListResponse,
   TalentAvailabilityResponse,
   TalentDetailResponse,
   TalentPageResponse,
+  SavedTalentPageResponse,
+  TalentBookmarkIdsResponse,
+  TalentBookmarkStateResponse,
 } from '../../domain/response/talent.response.js';
 import { TALENT_IMAGE_MAX_BYTES } from '../../config/booking.constants.js';
 import type { AuthMember } from '../../type/auth.type.js';
@@ -40,7 +45,10 @@ import type { UploadedImageFile } from '../../type/upload.type.js';
 @ApiTags('Talents (재능)')
 @Controller('talents')
 export class TalentController {
-  constructor(private readonly talentService: TalentService) {}
+  constructor(
+    private readonly talentService: TalentService,
+    private readonly bookmarkService: TalentBookmarkService,
+  ) {}
 
   @ApiOperation({ summary: '재능 검색·목록', description: '공개(ACTIVE) 재능만 조회합니다. rating 정렬은 평점 데이터가 없어 최신순으로 대체됩니다.' })
   @ApiWrappedResponse(200, '목록', TalentPageResponse)
@@ -66,6 +74,52 @@ export class TalentController {
   @Post()
   async create(@CurrentMember() member: AuthMember, @Body() dto: CreateTalentDTO) {
     return new ApiResponse(true, '재능이 등록되었습니다.', await this.talentService.create(member.id, dto));
+  }
+
+  @ApiOperation({ summary: '저장한 재능 목록', description: '마이페이지 저장한 콘텐츠. 지금 공개 중인 재능만, 최근 저장 순.' })
+  @ApiCookieAuth('accessToken')
+  @ApiBearerAuth()
+  @ApiWrappedResponse(200, '목록', SavedTalentPageResponse)
+  @ApiErrorResponse(401, '로그인 필요')
+  @UseGuards(JwtAuthGuard)
+  @Get('bookmarks')
+  async bookmarks(@CurrentMember() member: AuthMember, @Query() query: MyActivityQuery) {
+    return new ApiResponse(true, '저장한 재능입니다.', await this.bookmarkService.list(member.id, query));
+  }
+
+  @ApiOperation({ summary: '저장한 재능 id', description: '목록 카드의 하트 표시용' })
+  @ApiCookieAuth('accessToken')
+  @ApiBearerAuth()
+  @ApiWrappedResponse(200, 'id 목록', TalentBookmarkIdsResponse)
+  @ApiErrorResponse(401, '로그인 필요')
+  @UseGuards(JwtAuthGuard)
+  @Get('bookmarks/ids')
+  async bookmarkIds(@CurrentMember() member: AuthMember) {
+    return new ApiResponse(true, '저장한 재능 id 입니다.', await this.bookmarkService.ids(member.id));
+  }
+
+  @ApiOperation({ summary: '재능 저장', description: '공개 중인 다른 회원의 재능만 저장할 수 있어요. 여러 번 호출해도 한 번만 저장됩니다.' })
+  @ApiCookieAuth('accessToken')
+  @ApiBearerAuth()
+  @ApiWrappedResponse(200, '저장 완료', TalentBookmarkStateResponse, '관심 재능에 저장했어요.')
+  @ApiErrorResponse(400, '내 재능')
+  @ApiErrorResponse(401, '로그인 필요')
+  @ApiErrorResponse(404, '없는 재능')
+  @UseGuards(JwtAuthGuard)
+  @Put(':id/bookmark')
+  async bookmark(@Param('id', ParseIntPipe) id: number, @CurrentMember() member: AuthMember) {
+    return new ApiResponse(true, '관심 재능에 저장했어요.', await this.bookmarkService.add(member.id, id));
+  }
+
+  @ApiOperation({ summary: '재능 저장 취소' })
+  @ApiCookieAuth('accessToken')
+  @ApiBearerAuth()
+  @ApiWrappedResponse(200, '취소 완료', TalentBookmarkStateResponse, '관심 재능에서 뺐어요.')
+  @ApiErrorResponse(401, '로그인 필요')
+  @UseGuards(JwtAuthGuard)
+  @Delete(':id/bookmark')
+  async unbookmark(@Param('id', ParseIntPipe) id: number, @CurrentMember() member: AuthMember) {
+    return new ApiResponse(true, '관심 재능에서 뺐어요.', await this.bookmarkService.remove(member.id, id));
   }
 
   @ApiOperation({ summary: '재능 상세', description: '비활성화된 재능은 제공자 본인만 조회할 수 있습니다. (다른 사람에게는 404)' })
@@ -101,6 +155,18 @@ export class TalentController {
   @Patch(':id')
   async update(@Param('id', ParseIntPipe) id: number, @CurrentMember() member: AuthMember, @Body() dto: UpdateTalentDTO) {
     return new ApiResponse(true, '재능이 수정되었습니다.', await this.talentService.update(id, member.id, dto));
+  }
+
+  @ApiOperation({ summary: '재능 공개·비공개 전환', description: 'ACTIVE=공개, INACTIVE=비공개. 비공개로 바꿔도 진행 중인 거래와 이력은 그대로 유지되고 새 신청만 막힙니다.' })
+  @ApiCookieAuth('accessToken')
+  @ApiBearerAuth()
+  @ApiWrappedResponse(200, '변경 완료', TalentDetailResponse, '재능 상태가 변경되었습니다.')
+  @ApiErrorResponse(403, '본인 재능 아님', '본인이 등록한 재능만 수정할 수 있어요.')
+  @ApiErrorResponse(404, '없는 재능', '재능을 찾을 수 없어요.')
+  @UseGuards(JwtAuthGuard)
+  @Patch(':id/status')
+  async setStatus(@Param('id', ParseIntPipe) id: number, @CurrentMember() member: AuthMember, @Body() dto: TalentStatusDTO) {
+    return new ApiResponse(true, '재능 상태가 변경되었습니다.', await this.talentService.setStatus(id, member.id, dto.status));
   }
 
   @ApiOperation({ summary: '재능 비활성화', description: '삭제 대신 비활성화합니다. 기존 신청·예약 이력은 보존되고 새 신청만 막힙니다.' })

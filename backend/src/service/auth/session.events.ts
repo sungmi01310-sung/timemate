@@ -23,4 +23,14 @@ export class SessionEvents {
     this.emitter.on('logout', listener);
     return () => this.emitter.off('logout', listener);
   }
+
+  /** 그 회원의 모든 소켓 끊기 (비밀번호 변경·다른 기기 로그아웃·탈퇴, STEP 10) */
+  emitRevokeAll(event: { memberId: number; reason: 'PASSWORD_CHANGED' | 'OTHER_DEVICES' | 'WITHDRAWN' }) {
+    this.emitter.emit('revoke-all', event);
+  }
+
+  onRevokeAll(listener: (event: { memberId: number; reason: 'PASSWORD_CHANGED' | 'OTHER_DEVICES' | 'WITHDRAWN' }) => void) {
+    this.emitter.on('revoke-all', listener);
+    return () => this.emitter.off('revoke-all', listener);
+  }
 }
