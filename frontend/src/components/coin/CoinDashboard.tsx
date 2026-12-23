@@ -101,7 +101,7 @@ export function CoinDashboard() {
         ) : recent.error || !recent.data ? (
           <ErrorState title="내역을 불러오지 못했어요" onRetry={recent.reload} />
         ) : recent.data.items.length === 0 ? (
-          <EmptyState icon={<Coins size={24} />} title="아직 Time Coin 거래 내역이 없어요." action={<Button href="/talents">재능 찾아보기</Button>} />
+          <EmptyState icon={<Coins size={24} />} illustration="wallet" title="아직 Time Coin 거래 내역이 없어요." action={<Button href="/talents">재능 찾아보기</Button>} />
         ) : (
           <ul className="divide-y divide-divider">
             {recent.data.items.map((e) => (

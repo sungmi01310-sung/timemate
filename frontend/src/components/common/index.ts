@@ -26,5 +26,6 @@ export {
   SectionHeader,
   Tabs,
   type BadgeTone,
+  type EmptyIllustration,
   type TabItem,
 } from "./primitives";

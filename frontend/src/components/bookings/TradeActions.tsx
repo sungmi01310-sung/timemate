@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, Lock } from "lucide-react";
 import { Button, ConfirmModal, Modal, Select, Textarea } from "@/components/common";
 import { ApiError } from "@/lib/api/client";
-import { bookingApi, type Booking } from "@/lib/api/bookings";
+import { bookingApi, newIdempotencyKey, type Booking } from "@/lib/api/bookings";
 import { DISPUTE_DESCRIPTION_LIMITS, DISPUTE_REASONS, REASON_MAX, formatBookingRange, type DisputeReason } from "@/lib/booking/policy";
 import { useAuthStore } from "@/store/authStore";
 import { refreshWallet, useWallet } from "@/store/walletStore";
@@ -14,12 +14,30 @@ import { cx } from "@/lib/format";
 
 type Kind = "accept" | "reject" | "cancel" | "confirm" | "complete" | "dispute";
 
+/** 코인이 움직이는 동작 — Idempotency-Key 를 보낸다 */
+const PAYMENT_KINDS: Kind[] = ["confirm", "complete", "cancel"];
+
+/** 결제 오류 코드별 안내 (서버 문구가 있으면 서버 문구 우선) */
+const PAYMENT_ERROR_HINT: Record<string, string> = {
+  INSUFFICIENT_BALANCE: "사용 가능한 코인이 부족해요.",
+  COIN_ALREADY_LOCKED: "이미 확정된 거래예요.",
+  ALREADY_SETTLED: "이미 정산이 끝난 거래예요.",
+  ALREADY_REFUNDED: "이미 취소되어 코인이 반환된 거래예요.",
+  TRANSACTION_CONFLICT: "다른 요청과 동시에 처리되었어요. 최신 상태를 확인해 주세요.",
+  IDEMPOTENCY_CONFLICT: "요청 내용이 바뀌었어요. 새로고침 후 다시 시도해 주세요.",
+};
+
+/** 응답을 받지 못해 서버에서 처리됐는지 알 수 없는 경우 (네트워크 끊김·503) */
+const isUncertain = (e: unknown) => e instanceof ApiError && (e.status === 0 || e.code === "DATABASE_ERROR" || e.status === 503);
+
 /**
  * 거래 버튼 + 확인 모달 — 거래 관리 목록과 거래 상세에서 함께 사용
  *
  * - 버튼은 서버가 준 actions 로만 보여준다.
  * - 처리 결과는 서버 응답(message)으로 안내하고, 성공·실패 모두 onDone() 으로 최신 상태를 다시 불러온다.
  *   실패하면 성공 화면을 띄우지 않는다.
+ * - 확정·완료 확인·취소는 모달을 열 때 Idempotency-Key 를 하나 만들고, 같은 동작을 다시 보낼 때 그 키를 재사용한다 (STEP 15).
+ *   응답을 받지 못한 경우(네트워크·503)는 "결과 확인 중"으로 상세를 다시 조회하고, 같은 키로 다시 시도해도 코인은 한 번만 움직인다.
  * - 코인 잔액은 화면에서 계산해 바꾸지 않는다. 처리 후 refreshWallet() 으로 서버 값을 다시 받는다.
  *   (확정 모달의 "확정 후 코인"은 안내용 미리보기일 뿐, 실제 차감은 서버가 잔액을 다시 검증한 뒤 한다)
  */
@@ -28,37 +46,84 @@ export function TradeActions({ booking: b, onDone, className }: { booking: Booki
   const [reason, setReason] = useState("");
   const [disputeReason, setDisputeReason] = useState<DisputeReason | "">("");
   const [busy, setBusy] = useState(false);
+  /** 결과를 알 수 없는 요청 뒤 안내 (같은 키로 다시 시도 가능) */
+  const [uncertain, setUncertain] = useState(false);
+  /** 이번 동작의 멱등성 키 — 동작 종류·사유가 같으면 재사용, 바뀌면 새로 만든다 */
+  const keyRef = useRef<{ sig: string; key: string } | null>(null);
   const a = b.actions;
 
   const open = (k: Kind) => {
     setReason("");
     setDisputeReason("");
+    setUncertain(false);
+    keyRef.current = null;
     setKind(k);
   };
-  const close = () => !busy && setKind(null);
+  const close = () => {
+    if (busy) return;
+    setKind(null);
+    setUncertain(false);
+    keyRef.current = null;
+  };
+
+  /** 상세를 다시 받아 해당 버튼이 사라졌으면(= 서버에서 이미 처리됨) true. 조회도 실패하면 false */
+  const checkProcessed = async (k: Kind) => {
+    try {
+      const d = await bookingApi.detail(b.id);
+      return !(k === "confirm" ? d.actions.canConfirm : k === "complete" ? d.actions.canComplete : d.actions.canCancel);
+    } catch {
+      return false;
+    }
+  };
+
+  const keyFor = (k: Kind, r?: string) => {
+    const sig = `${k}:${b.id}:${r ?? ""}`;
+    if (keyRef.current?.sig !== sig) keyRef.current = { sig, key: newIdempotencyKey() };
+    return keyRef.current.key;
+  };
 
   const run = async () => {
     if (!kind) return;
     setBusy(true);
     try {
       const r = reason.trim() || undefined;
+      const key = PAYMENT_KINDS.includes(kind) ? keyFor(kind, kind === "cancel" ? r : undefined) : undefined;
       const res =
         kind === "accept"
           ? await bookingApi.accept(b.id)
           : kind === "reject"
             ? await bookingApi.reject(b.id, r)
             : kind === "cancel"
-              ? await bookingApi.cancel(b.id, r)
+              ? await bookingApi.cancel(b.id, r, key)
               : kind === "confirm"
-                ? await bookingApi.confirm(b.id)
+                ? await bookingApi.confirm(b.id, key)
                 : kind === "complete"
-                  ? await bookingApi.complete(b.id)
+                  ? await bookingApi.complete(b.id, key)
                   : await bookingApi.dispute(b.id, { reason: disputeReason as DisputeReason, description: reason.trim() });
       toast.success(res.message);
       setKind(null);
+      setUncertain(false);
+      keyRef.current = null;
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : "처리하지 못했어요. 잠시 후 다시 시도해 주세요.");
-      setKind(null);
+      if (PAYMENT_KINDS.includes(kind) && isUncertain(e)) {
+        // 처리 여부를 모른다 → 성공으로 표시하지 않고 서버 상세를 다시 조회해 확인한다
+        const processed = await checkProcessed(kind);
+        if (processed) {
+          toast.success("요청이 처리된 것을 확인했어요.");
+          setKind(null);
+          setUncertain(false);
+          keyRef.current = null;
+        } else {
+          // 아직 처리되지 않았거나 확인 불가 → 모달과 키를 유지 (같은 키로 다시 시도하면 서버가 한 번만 처리)
+          setUncertain(true);
+        }
+      } else {
+        const hint = e instanceof ApiError && e.code ? PAYMENT_ERROR_HINT[e.code] : undefined;
+        toast.error(e instanceof ApiError ? (/[가-힣]/.test(e.message) ? e.message : (hint ?? e.message)) : "처리하지 못했어요. 잠시 후 다시 시도해 주세요.");
+        setKind(null);
+        setUncertain(false);
+        keyRef.current = null;
+      }
     } finally {
       setBusy(false);
       refreshWallet(); // 성공·실패 모두 서버 잔액으로 다시 표시
@@ -124,14 +189,17 @@ export function TradeActions({ booking: b, onDone, className }: { booking: Booki
         loading={busy}
         title="약속한 재능 교환이 정상적으로 완료되었나요?"
         description={
-          other
-            ? `상대방은 이미 완료를 확인했어요. 확인하면 잠긴 ${b.requiredTimeCoin} TC 가 바로 ${b.provider.nickname}님에게 정산돼요.`
-            : `상대방도 완료를 확인하면 ${b.requiredTimeCoin} TC 가 정산돼요. 문제가 있었다면 완료 확인 대신 문제 신고를 해 주세요.`
+          <>
+            {other
+              ? `상대방은 이미 완료를 확인했어요. 확인하면 잠긴 ${b.requiredTimeCoin} TC 가 바로 ${b.provider.nickname}님에게 정산돼요.`
+              : `상대방도 완료를 확인하면 ${b.requiredTimeCoin} TC 가 정산돼요. 문제가 있었다면 완료 확인 대신 문제 신고를 해 주세요.`}
+            {uncertain && <UncertainNote />}
+          </>
         }
-        confirmText="완료 확인"
+        confirmText={uncertain ? "다시 시도" : "완료 확인"}
       />
 
-      {kind === "confirm" && <ConfirmTradeModal booking={b} busy={busy} onClose={close} onConfirm={run} />}
+      {kind === "confirm" && <ConfirmTradeModal booking={b} busy={busy} uncertain={uncertain} onClose={close} onConfirm={run} />}
 
       {/* 거절 · 취소 (사유 선택) */}
       <Modal
@@ -146,7 +214,7 @@ export function TradeActions({ booking: b, onDone, className }: { booking: Booki
               닫기
             </Button>
             <Button variant="danger" fullWidth loading={busy} onClick={run}>
-              {kind === "reject" ? "거절하기" : confirmedCancel ? "예약 취소" : "신청 취소"}
+              {uncertain ? "다시 시도" : kind === "reject" ? "거절하기" : confirmedCancel ? "예약 취소" : "신청 취소"}
             </Button>
           </>
         }
@@ -156,6 +224,7 @@ export function TradeActions({ booking: b, onDone, className }: { booking: Booki
             잠겨 있는 <b>{b.coinLock?.amount ?? b.requiredTimeCoin} TC</b> 는 신청자에게 <b>전액 반환</b>돼요. (시작 전 취소 · 위약금 없음)
           </p>
         )}
+        {kind === "cancel" && uncertain && <UncertainNote className="mb-3" />}
         <Textarea
           label={kind === "reject" ? "거절 사유 (선택)" : "취소 사유 (선택)"}
           rows={3}
@@ -217,8 +286,30 @@ export function TradeActions({ booking: b, onDone, className }: { booking: Booki
   );
 }
 
+/** 응답을 받지 못했을 때 안내 — 성공으로 표시하지 않는다 */
+function UncertainNote({ className }: { className?: string }) {
+  return (
+    <span role="status" className={cx("mt-3 flex items-start gap-2 rounded-md bg-warning-soft px-3 py-2.5 text-body-sm text-fg", className)}>
+      <AlertTriangle size={16} className="mt-0.5 shrink-0 text-warning" aria-hidden />
+      <span>처리 결과를 확인하지 못했어요. 최신 상태를 다시 불러왔어요. 다시 시도해도 코인은 한 번만 처리돼요.</span>
+    </span>
+  );
+}
+
 /** 거래 확정 모달 — 서버 지갑 값으로 "현재 / 확정 후 / 부족분"을 안내하고, 부족하면 버튼을 막는다 */
-function ConfirmTradeModal({ booking: b, busy, onClose, onConfirm }: { booking: Booking; busy: boolean; onClose: () => void; onConfirm: () => void }) {
+function ConfirmTradeModal({
+  booking: b,
+  busy,
+  uncertain,
+  onClose,
+  onConfirm,
+}: {
+  booking: Booking;
+  busy: boolean;
+  uncertain: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
   const user = useAuthStore((s) => s.user);
   const wallet = useWallet(user?.id);
   const need = b.requiredTimeCoin;
@@ -237,7 +328,7 @@ function ConfirmTradeModal({ booking: b, busy, onClose, onConfirm }: { booking: 
             닫기
           </Button>
           <Button fullWidth loading={busy} disabled={!wallet.ready || short > 0} onClick={onConfirm}>
-            {need} TC 잠그고 확정
+            {uncertain ? "다시 시도" : `${need} TC 잠그고 확정`}
           </Button>
         </>
       }
@@ -270,6 +361,7 @@ function ConfirmTradeModal({ booking: b, busy, onClose, onConfirm }: { booking: 
         ) : (
           <p className="text-fg-muted">지갑 정보를 불러오는 중…</p>
         )}
+        {uncertain && <UncertainNote className="mt-0" />}
         <p className="text-caption text-fg-muted">Time Coin 은 현금이 아니에요. 별도 결제(카드·계좌)는 없고 보유한 코인만 잠가요.</p>
         {short > 0 && (
           <p className="flex items-start gap-2 rounded-md bg-error-soft px-3 py-2.5">

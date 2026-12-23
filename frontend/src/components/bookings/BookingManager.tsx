@@ -23,7 +23,7 @@ const TABS: { value: Tab; label: string; box: "all" | "received" | "sent"; statu
   { value: "received", label: "받은 신청", box: "received", empty: "아직 받은 신청이 없어요" },
   { value: "sent", label: "보낸 신청", box: "sent", empty: "아직 보낸 신청이 없어요" },
   { value: "confirmed", label: "확정", box: "all", status: "CONFIRMED", empty: "확정된 거래가 없어요" },
-  { value: "active", label: "진행 중", box: "all", statusGroup: "ACTIVE", empty: "대기·수락·분쟁 중인 거래가 없어요" },
+  { value: "active", label: "대기·수락·분쟁", box: "all", statusGroup: "ACTIVE", empty: "대기·수락·분쟁 중인 거래가 없어요" },
   { value: "completed", label: "완료", box: "all", status: "COMPLETED", empty: "완료된 거래가 없어요" },
   { value: "cancelled", label: "취소", box: "all", statusGroup: "CANCELLED", empty: "취소·거절된 거래가 없어요" },
 ];
@@ -119,7 +119,7 @@ function BookingCard({ booking: b, onChanged }: { booking: Booking; onChanged: (
   const coinNote = b.settlement ? " · 정산 완료" : b.coinLock?.status === "LOCKED" ? " · 잠금 중" : b.coinLock?.status === "RELEASED" ? " · 반환됨" : "";
   return (
     <article className="flex flex-col gap-4 rounded-xl border border-divider bg-surface p-4 transition-shadow hover:shadow-[0_6px_24px_rgb(23_25_29/0.06)] md:flex-row md:p-5">
-      <TalentImage src={b.talent.imageUrl ?? undefined} category={b.talent.category} className="bg-pastel! aspect-[16/10] w-full shrink-0 rounded-md md:w-36" />
+      <TalentImage src={b.talent.imageUrl ?? undefined} category={b.talent.category} seed={b.talent.id} className="bg-pastel! aspect-[16/10] w-full shrink-0 rounded-md md:w-36" />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={meta.tone}>{meta.label}</Badge>

@@ -3,10 +3,12 @@ import { BookingModule } from '../booking/booking.module.js';
 import { MemberModule } from '../member/member.module.js';
 import { NotificationModule } from '../notification/notification.module.js';
 import { ChatController } from '../../controller/chat/chat.controller.js';
+import { RealtimeStatusController } from '../../controller/chat/realtime-status.controller.js';
 import { ChatGateway } from '../../gateway/chat/chat.gateway.js';
 import { ChatRepository } from '../../repository/chat/chat.repository.js';
 import { ChatService } from '../../service/chat/chat.service.js';
-import { PresenceRegistry } from '../../service/chat/presence.registry.js';
+import { PresenceService } from '../../service/chat/presence.service.js';
+import { SocketMetrics } from '../../service/chat/socket-metrics.service.js';
 import { SocketAuthService } from '../../service/chat/socket-auth.service.js';
 
 /**
@@ -17,7 +19,15 @@ import { SocketAuthService } from '../../service/chat/socket-auth.service.js';
  */
 @Module({
   imports: [BookingModule, MemberModule, NotificationModule],
-  controllers: [ChatController],
-  providers: [ChatGateway, ChatService, ChatRepository, PresenceRegistry, SocketAuthService],
+  controllers: [ChatController, RealtimeStatusController],
+  providers: [
+    ChatGateway,
+    ChatService,
+    ChatRepository,
+    PresenceService,
+    SocketMetrics,
+    SocketAuthService,
+  ],
+  exports: [SocketMetrics, PresenceService],
 })
 export class ChatModule {}

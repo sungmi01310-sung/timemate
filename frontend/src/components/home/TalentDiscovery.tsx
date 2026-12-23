@@ -179,7 +179,7 @@ function TalentTile({ talent: t }: { talent: TalentWithProvider }) {
       <Link href={`/talents/${t.id}`} className="absolute inset-0 rounded-2xl" aria-label={`${t.title}, ${t.provider.nickname}, ${t.requiredTimeCoin ?? t.hours} TC`}>
         <TalentImage
           src={t.imageUrl}
-          category={t.category}
+          category={t.category} seed={t.id}
           className="size-full bg-[linear-gradient(160deg,#2f4fb8_0%,#4d8fe8_58%,#86ccf5_100%)] transition-transform duration-700 ease-out group-hover:scale-[1.06]"
           iconClassName="size-14 -translate-y-8"
         />

@@ -170,6 +170,7 @@ export function NotificationCenter() {
         <div className="rounded-2xl bg-gray-50">
           <EmptyState
             icon={<BellOff size={24} />}
+            illustration="notifications"
             title="아직 새로운 알림이 없어요."
             description={filter === "ALL" ? "재능 교환을 신청하거나 커뮤니티에 참여하면 소식이 여기에 모여요." : "이 분류에는 알림이 없어요."}
             action={

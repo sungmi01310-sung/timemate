@@ -1,4 +1,5 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { describeError } from '../../common/util/error-log.util.js';
 import { BookingStatus, ChallengeParticipantStatus, NotificationCategory, StudyMemberStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { NotificationService, type NotifyInput } from './notification.service.js';
@@ -71,7 +72,7 @@ export class NotificationTriggers implements OnModuleInit, OnModuleDestroy {
 
   /** 알림 실패가 호출한 쪽으로 번지지 않도록 */
   private safe(label: string, fn: () => Promise<unknown>) {
-    fn().catch((e: unknown) => this.logger.error(`${label}: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`));
+    fn().catch((e: unknown) => this.logger.error(`${label}: ${describeError(e)}`));
   }
 
   // ───────────────────────── 거래 · 예약 ─────────────────────────

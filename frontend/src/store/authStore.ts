@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import type { User } from "@/types";
 import { authApi, memberToUser, type Member } from "@/lib/api/auth";
-import { setSessionExpiredHandler } from "@/lib/api/client";
+import { ApiError, setSessionExpiredHandler } from "@/lib/api/client";
 
 /**
  * 로그인 상태 / 현재 사용자 (Zustand — 기존 상태 관리 방식 유지)
@@ -11,9 +11,10 @@ import { setSessionExpiredHandler } from "@/lib/api/client";
  * STEP 5 변경점
  * - 데모 사용자 자동 로그인 제거, localStorage 저장 제거 (토큰은 HttpOnly 쿠키에만 존재)
  * - 새로고침 시 restore(): GET /auth/me → 401 이면 refresh 후 재시도 (학원 AuthHydration 패턴)
- * - status: loading(확인 중) / authenticated / guest
+ * - status: loading(확인 중) / authenticated / guest / unavailable
+ *   unavailable(STEP 12): 서버에 연결하지 못해 로그인 여부를 알 수 없음 → 로그인 화면으로 보내지 않고 연결 오류를 보여 준다
  */
-export type AuthStatus = "loading" | "authenticated" | "guest";
+export type AuthStatus = "loading" | "authenticated" | "guest" | "unavailable";
 
 interface AuthState {
   status: AuthStatus;
@@ -48,13 +49,20 @@ export const useAuthStore = create<AuthState>()((set) => ({
   clear: (byUser = false) => set({ ...signedOut, signedOutByUser: byUser }),
 
   restore: async () => {
+    // 연결 오류 화면의 "다시 시도" → 확인 중 상태로 되돌린다
+    if (useAuthStore.getState().status === "unavailable") set({ status: "loading" });
     try {
       const { data } = await authApi.me(); // 401 이면 apiFetch 가 refresh 후 1회 재시도
       useAuthStore.getState().setMember(data);
-    } catch {
-      // 401(세션 없음)·서버 미기동 모두 비회원으로 처리 → 보호 페이지는 로그인으로 이동
-      // 단, 로그아웃 중이거나 이미 비회원이면 그대로 둔다 (로그아웃 직후 채팅 소켓 재확인 등)
+    } catch (e) {
+      // 로그아웃 중이거나 이미 비회원이면 그대로 둔다 (로그아웃 직후 채팅 소켓 재확인 등)
       if (loggingOut || useAuthStore.getState().status === "guest") return;
+      // 서버 미기동·네트워크 오류·5xx → 로그인 여부를 알 수 없음 (비회원으로 처리하면 로그인 화면으로 잘못 이동)
+      if (e instanceof ApiError && (e.status === 0 || e.status >= 500)) {
+        set({ ...signedOut, status: "unavailable" });
+        return;
+      }
+      // 401(세션 없음) → 비회원 → 보호 페이지는 로그인으로 이동
       set(signedOut);
     }
   },

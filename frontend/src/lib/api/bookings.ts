@@ -10,6 +10,8 @@
  *   POST  /api/bookings/:id/complete   완료 확인 (양쪽) — 양측 확인 시 정산      (STEP 8)
  *   POST  /api/bookings/:id/dispute    문제 신고 (양쪽) — 정산 보류              (STEP 8)
  *
+ * STEP 15: 확정·완료 확인·취소는 Idempotency-Key 헤더를 보낸다 (재시도해도 코인은 한 번만 이동).
+ *
  * 상태·코인은 서버 응답만 표시한다. 화면에서 임의로 상태를 바꾸지 않고,
  * 버튼 노출도 서버가 계산한 actions 를 따른다. (버튼을 눌러도 서버가 잔액·상태를 다시 검증)
  */
@@ -91,10 +93,25 @@ const call = async <T>(path: string, method = "GET", body?: unknown) =>
   (await apiFetch<ApiResponse<T>>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) })).data;
 
 /** 상태 변경 — 서버 안내 문구(예: "2 TC 가 반환되었어요")를 그대로 보여주기 위해 message 도 받는다 */
-const act = async (path: string, method: string, body?: unknown) => {
-  const r = await apiFetch<ApiResponse<BookingDetail>>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+const act = async (path: string, method: string, body?: unknown, idempotencyKey?: string) => {
+  const r = await apiFetch<ApiResponse<BookingDetail>>(path, {
+    method,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
+  });
   return { message: r.message, booking: r.data };
 };
+
+/**
+ * 코인이 움직이는 요청(확정·완료 확인·취소)의 멱등성 키 (STEP 15)
+ * 같은 버튼 동작을 다시 보낼 때(응답 유실·타임아웃 후 재시도)는 같은 키를 써야 서버가 한 번만 처리하고 저장된 결과를 돌려준다.
+ */
+export function newIdempotencyKey() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 export const bookingApi = {
   create: (input: CreateBookingInput) => call<BookingDetail>("/bookings", "POST", input),
@@ -113,9 +130,9 @@ export const bookingApi = {
   detail: (id: number) => call<BookingDetail>(`/bookings/${id}`),
   accept: (id: number) => act(`/bookings/${id}/accept`, "PATCH"),
   reject: (id: number, reason?: string) => act(`/bookings/${id}/reject`, "PATCH", reason ? { reason } : {}),
-  cancel: (id: number, reason?: string) => act(`/bookings/${id}/cancel`, "PATCH", reason ? { reason } : {}),
+  cancel: (id: number, reason?: string, idempotencyKey?: string) => act(`/bookings/${id}/cancel`, "PATCH", reason ? { reason } : {}, idempotencyKey),
   /* STEP 8 거래 — 금액·회원은 서버가 결정하므로 본문을 보내지 않는다 */
-  confirm: (id: number) => act(`/bookings/${id}/confirm`, "POST"),
-  complete: (id: number) => act(`/bookings/${id}/complete`, "POST"),
+  confirm: (id: number, idempotencyKey?: string) => act(`/bookings/${id}/confirm`, "POST", undefined, idempotencyKey),
+  complete: (id: number, idempotencyKey?: string) => act(`/bookings/${id}/complete`, "POST", undefined, idempotencyKey),
   dispute: (id: number, input: { reason: DisputeReason; description: string }) => act(`/bookings/${id}/dispute`, "POST", input),
 };

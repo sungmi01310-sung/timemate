@@ -24,7 +24,7 @@ export function ChallengeCard({ c, compact }: { c: ChallengeSummary; compact?: b
   return (
     <Link href={`/community/challenges/${c.id}`} className="group flex h-full flex-col gap-4 rounded-2xl">
       <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-pastel!">
-        <TalentImage src={c.imageUrl ?? undefined} category={c.category} className="size-full bg-pastel! transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none" />
+        <TalentImage src={c.imageUrl ?? undefined} category={c.category} seed={c.id} className="size-full bg-pastel! transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none" />
         <span className="absolute top-3 left-3 flex gap-1">
           <Badge tone={PHASE_TONE[c.phase]} dot>
             {PHASE_LABEL[c.phase]}

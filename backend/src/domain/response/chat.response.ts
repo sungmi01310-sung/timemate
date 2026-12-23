@@ -97,6 +97,9 @@ export class ChatRoomSummaryResponse {
 export class ChatRoomDetailResponse extends ChatRoomSummaryResponse {
   @ApiPropertyOptional({ example: 104, nullable: true, description: '상대가 마지막으로 읽은 메시지 (읽음 표시)' })
   counterpartLastReadMessageId: number | null;
+
+  @ApiPropertyOptional({ example: '2026-12-24T10:20:00+09:00', nullable: true, description: '상대가 오프라인이면 마지막 접속 종료 시각 (모르면 null) — STEP 14' })
+  counterpartLastSeenAt: string | null;
 }
 
 export class ChatMessagePageResponse {

@@ -110,7 +110,7 @@ export function CoinHistory() {
           filtered ? (
             <EmptyState icon={<Coins size={24} />} title="조건에 맞는 내역이 없어요" action={<Button variant="outline" onClick={reset}>조건 초기화</Button>} />
           ) : (
-            <EmptyState icon={<Coins size={24} />} title="아직 Time Coin 거래 내역이 없어요." action={<Button href="/talents">재능 찾아보기</Button>} />
+            <EmptyState icon={<Coins size={24} />} illustration="wallet" title="아직 Time Coin 거래 내역이 없어요." action={<Button href="/talents">재능 찾아보기</Button>} />
           )
         ) : (
           <>

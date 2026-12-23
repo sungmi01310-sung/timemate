@@ -50,6 +50,8 @@ export interface ChatRoomSummary {
 
 export interface ChatRoomDetail extends ChatRoomSummary {
   counterpartLastReadMessageId: number | null;
+  /** 상대가 오프라인이면 마지막 접속 종료 시각 (STEP 14) */
+  counterpartLastSeenAt: string | null;
 }
 
 export interface ChatMessagePage {
@@ -61,15 +63,38 @@ export interface ChatMessagePage {
 export type ChatRoomFilter = "all" | "unread" | "active";
 
 /* ── Socket.IO 이벤트 ── */
-export type ChatErrorCode = "UNAUTHENTICATED" | "AUTH_EXPIRED" | "NOT_FOUND" | "VALIDATION" | "RATE_LIMITED" | "ROOM_CLOSED" | "INTERNAL" | "TIMEOUT" | "OFFLINE";
+/** 서버 코드 (backend/src/type/chat.type.ts) + 프론트 전용 TIMEOUT(ack 시간 초과)·OFFLINE(연결 없음) */
+export type ChatErrorCode =
+  | "UNAUTHENTICATED"
+  | "AUTH_EXPIRED"
+  | "NOT_FOUND"
+  | "VALIDATION"
+  | "MESSAGE_TOO_LONG"
+  | "MESSAGE_CONFLICT"
+  | "RATE_LIMITED"
+  | "ROOM_CLOSED"
+  | "DATABASE_ERROR"
+  | "INTERNAL"
+  | "TIMEOUT"
+  | "OFFLINE";
 
-export type ChatAck<T> = { ok: true; data: T } | { ok: false; code: ChatErrorCode; message: string };
+/** retryable: 같은 clientMessageId 로 다시 보내도 되는지 (false 면 내용을 고치거나 다시 로그인해야 함) */
+export type ChatAck<T> = { ok: true; data: T } | { ok: false; code: ChatErrorCode; message: string; retryable: boolean };
 
 export interface ChatJoinedEvent {
   roomId: number;
   lastMessageId: number | null;
   counterpartOnline: boolean;
   counterpartLastReadMessageId: number | null;
+  counterpartLastSeenAt: string | null;
+}
+
+/** STEP 15 결제 이벤트 메타 — 중복(eventId)·역순(version) 판단용 */
+interface PaymentEventFields {
+  eventId?: string | null;
+  version?: number | null;
+  status?: string | null;
+  occurredAt?: string | null;
 }
 
 export interface ServerToClientEvents {
@@ -78,9 +103,9 @@ export interface ServerToClientEvents {
   "message:new": (e: ChatMessage) => void;
   "message:read": (e: { roomId: number; memberId: number; lastReadMessageId: number }) => void;
   "typing:updated": (e: { roomId: number; memberId: number; typing: boolean }) => void;
-  "presence:updated": (e: { memberId: number; online: boolean }) => void;
-  "trade:updated": (e: { bookingId: number; roomId: number | null; event: string }) => void;
-  "wallet:updated": (e: { reason: string }) => void;
+  "presence:updated": (e: { memberId: number; online: boolean; lastSeenAt?: string | null }) => void;
+  "trade:updated": (e: { bookingId: number; roomId: number | null; event: string } & PaymentEventFields) => void;
+  "wallet:updated": (e: { reason: string; bookingId?: number | null } & PaymentEventFields) => void;
   "chat:error": (e: { code: ChatErrorCode; message: string }) => void;
 }
 
@@ -105,4 +130,11 @@ export interface UiMessage extends Omit<ChatMessage, "id"> {
   key: string;
   sendState: SendState;
   error?: string;
+  /** 같은 clientMessageId 로 재전송해도 되는지 (false = 재전송 버튼 없음) */
+  retryable?: boolean;
+  /**
+   * 결과 미확인 — ack 시간 초과·연결 끊김. 서버에 저장됐을 수도 있으므로 "실패"로 단정하지 않고,
+   * 재연결되면 같은 clientMessageId 로 자동 재전송한다 (이미 저장됐으면 서버가 기존 메시지를 돌려줌)
+   */
+  uncertain?: boolean;
 }

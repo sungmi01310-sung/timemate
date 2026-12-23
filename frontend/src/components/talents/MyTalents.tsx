@@ -110,7 +110,7 @@ export function MyTalents() {
                   <li key={t.id} className={cx("flex gap-4 rounded-2xl border border-divider bg-surface p-4 transition-shadow hover:shadow-[0_6px_24px_rgb(23_25_29/0.06)]", !isActive && "bg-surface-muted")}>
                     <TalentImage
                       src={t.imageUrl}
-                      category={t.category}
+                      category={t.category} seed={t.id}
                       className={cx("bg-pastel! aspect-[16/10] w-24 shrink-0 rounded-md md:w-36", !isActive && "opacity-60 grayscale")}
                       iconClassName="size-8"
                     />

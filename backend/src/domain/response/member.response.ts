@@ -10,8 +10,8 @@ export class MemberResponse {
   @ApiProperty({ example: 1 })
   id: number;
 
-  @ApiProperty({ example: 'mate@timemate.kr' })
-  memberEmail: string;
+  @ApiPropertyOptional({ example: 'mate@timemate.kr', nullable: true, description: '이메일을 제공하지 않은 소셜 가입자는 null' })
+  memberEmail: string | null;
 
   @ApiProperty({ example: '김민지' })
   memberName: string;
@@ -101,8 +101,8 @@ export class WithdrawalPreviewResponse {
 
 /** GET /members/me/settings */
 export class MemberSettingsResponse {
-  @ApiProperty({ example: 'mate@timemate.kr' })
-  memberEmail: string;
+  @ApiPropertyOptional({ example: 'mate@timemate.kr', nullable: true, description: '이메일을 제공하지 않은 소셜 가입자는 null' })
+  memberEmail: string | null;
 
   @ApiProperty({ example: '김민지' })
   memberName: string;

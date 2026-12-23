@@ -121,7 +121,7 @@ export function useRedirectIfAuthenticated() {
   const firstResolved = useRef<"authenticated" | "guest" | null>(null);
 
   useEffect(() => {
-    if (status === "loading" || firstResolved.current) return;
+    if (status === "loading" || status === "unavailable" || firstResolved.current) return;
     firstResolved.current = status;
     if (status === "authenticated") router.replace(safeNextPath(readSearchParam("next")));
   }, [status, router]);

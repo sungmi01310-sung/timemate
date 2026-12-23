@@ -26,7 +26,8 @@ export const categoryLabel = (id: CategoryId) =>
 /* ── 사용자 ─────────────────────────────── */
 export interface User {
   id: ID;
-  email: string;
+  /** 소셜 가입 회원은 이메일이 없을 수 있다 */
+  email: string | null;
   nickname: string;
   avatarUrl?: string;
   bio: string;

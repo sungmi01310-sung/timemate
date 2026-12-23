@@ -37,7 +37,7 @@ export function TalentTile({
       <div className="relative overflow-hidden rounded-md">
         <TalentImage
           src={talent.imageUrl}
-          category={talent.category}
+          category={talent.category} seed={talent.id}
           className="aspect-[4/3] w-full bg-pastel! transition-transform duration-500 ease-[cubic-bezier(0.2,0.7,0.1,1)] group-hover/tile:scale-[1.04] motion-reduce:transition-none"
           iconClassName={size === "sm" ? "size-9" : "size-12"}
         />

@@ -137,7 +137,7 @@ function HeaderInner({ pathname }: { pathname: string | null }) {
                   header={
                     <div className="flex flex-col">
                       <strong>{user.nickname}</strong>
-                      <span className="text-caption font-normal text-fg-muted">{user.email}</span>
+                      {user.email && <span className="text-caption font-normal text-fg-muted">{user.email}</span>}
                     </div>
                   }
                   items={[
@@ -150,7 +150,7 @@ function HeaderInner({ pathname }: { pathname: string | null }) {
                 />
               </div>
             </>
-          ) : status === "loading" ? (
+          ) : status === "loading" || status === "unavailable" ? (
             <span className="hidden h-9 w-36 animate-pulse rounded-full bg-gray-100 md:block" aria-hidden />
           ) : (
             <div className="hidden items-center gap-1.5 md:flex">

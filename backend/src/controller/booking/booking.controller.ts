@@ -1,4 +1,8 @@
-import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, ParseIntPipe, Patch, Post, Query, Res, UseGuards } from '@nestjs/common';
+import { ApiHeader } from '@nestjs/swagger';
+import type { Response } from 'express';
+import { parseIdempotencyKey } from '../../service/payment/idempotency.service.js';
+import { IDEMPOTENCY_HEADER } from '../../config/payment.constants.js';
 import { ApiBearerAuth, ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { BookingService } from '../../service/booking/booking.service.js';
 import { TradeService } from '../../service/booking/trade.service.js';
@@ -9,6 +13,19 @@ import { ApiErrorResponse, ApiWrappedResponse } from '../../common/swagger/api-w
 import { BookingListQuery, CancelBookingDTO, CreateBookingDTO, DisputeBookingDTO, RejectBookingDTO } from '../../domain/dto/booking.dto.js';
 import { BookingDetailResponse, BookingPageResponse } from '../../domain/response/booking.response.js';
 import type { AuthMember } from '../../type/auth.type.js';
+
+/** 결제 API 공통 — Idempotency-Key (STEP 15) */
+const IDEMPOTENCY_DOC = {
+  name: 'Idempotency-Key',
+  required: false,
+  description:
+    '같은 버튼 동작의 재시도에 같은 값을 보내면(영문·숫자·-·_ 8~64자) 처음 처리 결과를 그대로 돌려줍니다(응답 헤더 Idempotent-Replayed: true). ' +
+    '같은 키에 다른 요청 내용이면 422 IDEMPOTENCY_CONFLICT. 키가 없어도 거래당 잠금·정산·반환은 DB 제약으로 한 번만 일어납니다.',
+};
+
+function markReplay(res: Response, replayed: boolean) {
+  if (replayed) res.setHeader('Idempotent-Replayed', 'true');
+}
 
 /**
  * 재능 신청·예약 API — /api/bookings/*
@@ -102,9 +119,19 @@ export class BookingController {
   @ApiErrorResponse(403, '권한 없음', '확정 전 신청은 신청한 회원만 취소할 수 있어요. 제공자는 수락 전 거절을 이용해 주세요.')
   @ApiErrorResponse(404, '없음 또는 당사자 아님', '신청 내역을 찾을 수 없어요.')
   @ApiErrorResponse(409, '이미 처리됨·시작 시간 지남', '이미 시작 시간이 지나 취소할 수 없어요. 문제가 있었다면 문제 신고를 이용해 주세요.')
+  @ApiHeader(IDEMPOTENCY_DOC)
   @Patch(':id/cancel')
-  async cancel(@Param('id', ParseIntPipe) id: number, @CurrentMember() member: AuthMember, @Body() dto: CancelBookingDTO) {
-    const { refunded, booking } = await this.tradeService.cancel(id, member.id, dto.reason);
+  async cancel(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentMember() member: AuthMember,
+    @Body() dto: CancelBookingDTO,
+    @Headers(IDEMPOTENCY_HEADER) key: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const run = await this.tradeService.cancel(id, member.id, dto.reason, parseIdempotencyKey(key));
+    markReplay(res, run.replayed);
+    const { booking } = run;
+    const refunded = run.result.refunded;
     const message = refunded ? `예약을 취소했어요. 잠겨 있던 ${refunded} TC 가 반환되었어요.` : '신청을 취소했어요.';
     return new ApiResponse(true, message, booking);
   }
@@ -122,10 +149,18 @@ export class BookingController {
   @ApiErrorResponse(403, '신청자 아님', '신청한 회원만 거래를 확정할 수 있어요.')
   @ApiErrorResponse(404, '없음 또는 당사자 아님', '신청 내역을 찾을 수 없어요.')
   @ApiErrorResponse(409, '코인 부족·이미 처리됨', '사용 가능한 Time Coin 이 부족해요. (필요 2 TC / 사용 가능 1 TC)')
+  @ApiHeader(IDEMPOTENCY_DOC)
   @Post(':id/confirm')
   @HttpCode(200)
-  async confirm(@Param('id', ParseIntPipe) id: number, @CurrentMember() member: AuthMember) {
-    const booking = await this.tradeService.confirm(id, member.id);
+  async confirm(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentMember() member: AuthMember,
+    @Headers(IDEMPOTENCY_HEADER) key: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const run = await this.tradeService.confirm(id, member.id, parseIdempotencyKey(key));
+    markReplay(res, run.replayed);
+    const { booking } = run;
     return new ApiResponse(true, `거래가 확정되었어요. ${booking.requiredTimeCoin} TC 가 잠금 처리되었어요.`, booking);
   }
 
@@ -139,10 +174,19 @@ export class BookingController {
   @ApiWrappedResponse(200, '확인 완료', BookingDetailResponse, '완료 확인을 했어요. 상대방이 확인하면 정산돼요.')
   @ApiErrorResponse(404, '없음 또는 당사자 아님', '신청 내역을 찾을 수 없어요.')
   @ApiErrorResponse(409, '시작 전·분쟁 중·처리 불가 상태', '예약 시작 시각 이후에 완료 확인을 할 수 있어요.')
+  @ApiHeader(IDEMPOTENCY_DOC)
   @Post(':id/complete')
   @HttpCode(200)
-  async complete(@Param('id', ParseIntPipe) id: number, @CurrentMember() member: AuthMember) {
-    const { settled, booking } = await this.tradeService.complete(id, member.id);
+  async complete(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentMember() member: AuthMember,
+    @Headers(IDEMPOTENCY_HEADER) key: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const run = await this.tradeService.complete(id, member.id, parseIdempotencyKey(key));
+    markReplay(res, run.replayed);
+    const { booking } = run;
+    const settled = run.result.settled;
     const message = settled
       ? `양측 완료 확인으로 ${booking.requiredTimeCoin} TC 가 정산되었어요.`
       : booking.status === 'COMPLETED'

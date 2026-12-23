@@ -8,6 +8,7 @@ import { kstNowIso } from "@/lib/chat/format";
 import { CHAT_PAGE_SIZE, SEND_TIMEOUT_MS, TYPING_EXPIRE_MS } from "@/lib/chat/policy";
 import type { ChatAck, ChatErrorCode, ChatJoinedEvent, ChatMessage, ChatRoomDetail, ChatRoomFilter, ChatRoomSummary, UiMessage } from "@/lib/chat/types";
 import { refreshWallet } from "./walletStore";
+import { createPaymentEventFilter } from "@/lib/realtime/payment-events";
 import { expireSession, useAuthStore } from "./authStore";
 
 /**
@@ -21,7 +22,12 @@ import { expireSession, useAuthStore } from "./authStore";
  * - 재연결: 방 다시 입장 → 마지막 id 이후 메시지(after) 조회 → 목록·안 읽은 수·지갑·거래 다시 조회
  */
 
-export type ConnectionState = "idle" | "connecting" | "connected" | "reconnecting";
+/**
+ * 연결 상태 (STEP 14)
+ * idle 로그인 전·로그아웃 / connecting 첫 연결 중 / connected / reconnecting 끊겨서 자동 재연결 중
+ * disconnected 브라우저가 오프라인 / auth_failed 인증 실패(다시 로그인 필요) / error 서버가 연결을 거절(동시 접속 초과 등)
+ */
+export type ConnectionState = "idle" | "connecting" | "connected" | "reconnecting" | "disconnected" | "auth_failed" | "error";
 
 export interface RoomMessages {
   items: UiMessage[];
@@ -33,6 +39,8 @@ export interface RoomMessages {
 
 interface ChatState {
   connection: ConnectionState;
+  /** error·auth_failed 일 때 화면에 보여 줄 이유 */
+  connectionError: string | null;
   memberId: number | null;
 
   rooms: ChatRoomSummary[];
@@ -48,6 +56,8 @@ interface ChatState {
   myLastRead: Record<number, number | null>;
   counterpartRead: Record<number, number | null>;
   presence: Record<number, boolean>;
+  /** 상대 마지막 접속 종료 시각 (오프라인일 때) */
+  lastSeen: Record<number, string | null>;
   /** 방별 지금 입력 중인 상대 memberId */
   typing: Record<number, number | null>;
   /** 거래 이벤트를 받을 때마다 증가 → 거래 패널이 서버에서 다시 조회 */
@@ -56,6 +66,8 @@ interface ChatState {
 
 const initial: ChatState = {
   connection: "idle",
+  connectionError: null,
+  lastSeen: {},
   memberId: null,
   rooms: [],
   roomsStatus: "idle",
@@ -120,26 +132,45 @@ let bound = false;
 let everConnected = false;
 let lastServerError: ChatErrorCode | null = null;
 let refreshingAuth = false;
+let authRetries = 0;
+let errorRetryTimer: ReturnType<typeof setTimeout> | null = null;
 const typingTimers = new Map<number, ReturnType<typeof setTimeout>>();
 
 /** ack 를 기다리는 emit — 연결이 없거나 시간 초과면 실패 결과로 바꾼다 (예외를 던지지 않음) */
 function emitAck<T>(socket: ChatSocket, emitter: (s: ChatSocket) => Promise<unknown>): Promise<ChatAck<T>> {
-  if (!socket.connected) return Promise.resolve({ ok: false, code: "OFFLINE", message: "연결이 끊겨 있어요. 다시 연결되면 보내 주세요." });
+  if (!socket.connected) return Promise.resolve({ ok: false, code: "OFFLINE", message: "연결이 끊겨 있어요. 다시 연결되면 자동으로 보내요.", retryable: true });
   return emitter(socket).then(
-    (r) => r as ChatAck<T>,
-    () => ({ ok: false, code: "TIMEOUT", message: "서버 응답이 없어요. 다시 시도해 주세요." }),
+    (r) => {
+      const ack = r as ChatAck<T>;
+      // 이전 서버(STEP 7)는 retryable 을 보내지 않았다 → 코드로 판단
+      if (!ack.ok && ack.retryable === undefined) return { ...ack, retryable: ["RATE_LIMITED", "INTERNAL", "DATABASE_ERROR", "AUTH_EXPIRED"].includes(ack.code) };
+      return ack;
+    },
+    // 시간 초과 = 결과를 모름 (서버에 저장됐을 수도 있음). 같은 clientMessageId 로 다시 보내면 서버가 중복 없이 처리한다
+    () => ({ ok: false, code: "TIMEOUT", message: "서버 응답을 확인하지 못했어요. 다시 연결되면 자동으로 확인해요.", retryable: true }),
   );
 }
 
-/** 토큰 만료 → refresh 1회 후 재연결. 실패하면 로그인 상태를 정리한다 */
+/** 토큰 만료 → refresh 1회 후 재연결. 서버가 거절하면 로그인 상태를 정리하고, 서버에 닿지 못하면 로그인은 유지한다 */
 async function recoverAuth(socket: ChatSocket) {
   if (refreshingAuth) return;
+  // refresh 는 성공하는데 소켓 인증이 계속 실패하면(계정 제한 등) 무한 재시도하지 않는다
+  if (++authRetries > 2) {
+    set({ connection: "auth_failed", connectionError: "실시간 연결 인증에 실패했어요. 다시 로그인해 주세요." });
+    return;
+  }
   refreshingAuth = true;
   try {
-    if (await refreshSession()) socket.connect();
-    else {
-      set({ connection: "idle" });
+    const refreshed = await refreshSession();
+    if (refreshed === "ok") socket.connect();
+    else if (refreshed === "expired") {
+      set({ connection: "auth_failed", connectionError: "로그인이 만료되었어요." });
       expireSession();
+    } else {
+      // 서버에 닿지 못함 → 로그인은 유지하고 잠시 뒤 다시 시도
+      set({ connection: "reconnecting" });
+      authRetries--;
+      setTimeout(() => get().memberId !== null && !socket.connected && socket.connect(), 5000);
     }
   } finally {
     refreshingAuth = false;
@@ -154,13 +185,28 @@ function bindSocket(socket: ChatSocket) {
     const reconnect = everConnected;
     everConnected = true;
     lastServerError = null;
-    set({ connection: "connected" });
+    authRetries = 0;
+    set({ connection: "connected", connectionError: null });
     void resync(reconnect);
   });
 
+  // 브라우저 네트워크 상태 — 오프라인이면 "재연결 중" 대신 사실대로 보여 주고, 돌아오면 바로 다시 연결
+  if (typeof window !== "undefined") {
+    window.addEventListener("offline", () => {
+      if (get().memberId !== null) set({ connection: "disconnected" });
+    });
+    window.addEventListener("online", () => {
+      if (get().memberId === null) return;
+      if (!socket.connected) {
+        set({ connection: "reconnecting" });
+        if (!socket.active) socket.connect();
+      }
+    });
+  }
+
   socket.on("disconnect", (reason) => {
     if (get().memberId === null) return set({ connection: "idle" });
-    set({ connection: "reconnecting", typing: {} });
+    set({ connection: typeof navigator !== "undefined" && !navigator.onLine ? "disconnected" : "reconnecting", typing: {} });
     // 서버가 끊은 경우(만료·로그아웃)는 자동 재연결되지 않는다
     if (reason === "io server disconnect") {
       if (lastServerError === "AUTH_EXPIRED") void recoverAuth(socket);
@@ -170,8 +216,12 @@ function bindSocket(socket: ChatSocket) {
 
   socket.on("connect_error", (err) => {
     const code = (err as Error & { data?: { code?: ChatErrorCode } }).data?.code;
-    if (code === "AUTH_EXPIRED" || code === "UNAUTHENTICATED") void recoverAuth(socket);
-    else set({ connection: "reconnecting" }); // 서버 미기동 등 → socket.io 가 자동 재시도
+    if (code === "AUTH_EXPIRED" || code === "UNAUTHENTICATED") return void recoverAuth(socket);
+    if (socket.active) return set({ connection: typeof navigator !== "undefined" && !navigator.onLine ? "disconnected" : "reconnecting" }); // 서버 미기동·네트워크 → socket.io 가 자동 재시도
+    // 서버 미들웨어가 거절(동시 접속 초과 등) → socket.io 는 자동 재시도하지 않는다. 이유를 보여 주고 30초 뒤 한 번 더
+    set({ connection: "error", connectionError: err.message || "실시간 연결을 할 수 없어요." });
+    if (errorRetryTimer) clearTimeout(errorRetryTimer);
+    errorRetryTimer = setTimeout(() => get().memberId !== null && !socket.connected && socket.connect(), 30_000);
   });
 
   socket.on("chat:error", (e) => {
@@ -216,18 +266,24 @@ function bindSocket(socket: ChatSocket) {
     typingTimers.set(roomId, setTimeout(() => clearTyping(roomId), TYPING_EXPIRE_MS));
   });
 
-  socket.on("presence:updated", ({ memberId, online }) => {
+  socket.on("presence:updated", ({ memberId, online, lastSeenAt }) => {
     set((s) => ({
       presence: { ...s.presence, [memberId]: online },
+      lastSeen: { ...s.lastSeen, [memberId]: online ? null : (lastSeenAt ?? s.lastSeen[memberId] ?? null) },
       rooms: s.rooms.map((r) => (r.counterpart.id === memberId ? { ...r, counterpartOnline: online } : r)),
     }));
   });
 
-  socket.on("trade:updated", ({ bookingId }) => {
+  const fresh = createPaymentEventFilter();
+  socket.on("trade:updated", (e) => {
+    if (!fresh("trade", e)) return;
+    const { bookingId } = e;
     set((s) => ({ tradeVersion: { ...s.tradeVersion, [bookingId]: (s.tradeVersion[bookingId] ?? 0) + 1 } }));
   });
 
-  socket.on("wallet:updated", () => refreshWallet());
+  socket.on("wallet:updated", (e) => {
+    if (fresh("wallet", e)) refreshWallet();
+  });
 }
 
 function clearTyping(roomId: number) {
@@ -254,6 +310,8 @@ export function connectChat(memberId: number) {
 export function disconnectChat() {
   const socket = getSocket();
   everConnected = false;
+  authRetries = 0;
+  if (errorRetryTimer) clearTimeout(errorRetryTimer);
   set({ ...initial });
   socket?.disconnect();
   for (const t of typingTimers.values()) clearTimeout(t);
@@ -267,6 +325,7 @@ async function resync(reconnect: boolean) {
     await joinRoom(roomId);
     if (reconnect) await catchUp(roomId);
   }
+  if (reconnect) resendUncertain();
   if (reconnect) {
     void loadUnread();
     if (get().roomsStatus !== "idle") void loadRooms(get().roomsQuery.filter, get().roomsQuery.q);
@@ -284,7 +343,9 @@ async function joinRoom(roomId: number) {
   if (ack.ok) {
     set((s) => ({
       counterpartRead: { ...s.counterpartRead, [roomId]: Math.max(ack.data.counterpartLastReadMessageId ?? 0, s.counterpartRead[roomId] ?? 0) || null },
-      details: s.details[roomId] ? { ...s.details, [roomId]: { ...s.details[roomId], counterpartOnline: ack.data.counterpartOnline } } : s.details,
+      details: s.details[roomId]
+        ? { ...s.details, [roomId]: { ...s.details[roomId], counterpartOnline: ack.data.counterpartOnline, counterpartLastSeenAt: ack.data.counterpartLastSeenAt ?? null } }
+        : s.details,
     }));
   }
 }
@@ -351,6 +412,7 @@ export async function openRoom(roomId: number) {
       myLastRead: { ...s.myLastRead, [roomId]: Math.max(detail.lastReadMessageId ?? 0, s.myLastRead[roomId] ?? 0) || null },
       counterpartRead: { ...s.counterpartRead, [roomId]: Math.max(detail.counterpartLastReadMessageId ?? 0, s.counterpartRead[roomId] ?? 0) || null },
       presence: { ...s.presence, [detail.counterpart.id]: s.presence[detail.counterpart.id] ?? detail.counterpartOnline },
+      lastSeen: { ...s.lastSeen, [detail.counterpart.id]: s.lastSeen[detail.counterpart.id] ?? detail.counterpartLastSeenAt ?? null },
     }));
   } catch (e) {
     const status = e instanceof ApiError ? e.status : 0;
@@ -414,8 +476,8 @@ export function sendMessage(roomId: number, content: string) {
 /** 실패한 메시지 다시 보내기 — 같은 clientMessageId 를 쓰므로 서버에 두 번 저장되지 않는다 */
 export function retryMessage(roomId: number, clientMessageId: string) {
   const msg = get().messages[roomId]?.items.find((m) => m.key === clientMessageId);
-  if (!msg || msg.sendState !== "failed") return;
-  updatePending(roomId, clientMessageId, { sendState: "sending", error: undefined });
+  if (!msg || msg.sendState !== "failed" || msg.retryable === false) return;
+  updatePending(roomId, clientMessageId, { sendState: "sending", error: undefined, uncertain: false });
   void deliver(roomId, clientMessageId, msg.content);
 }
 
@@ -435,8 +497,24 @@ async function deliver(roomId: number, clientMessageId: string, content: string)
     addMessages(roomId, [ack.data.message]); // 같은 clientMessageId 임시 메시지는 mergeMessages 가 교체
     set((s) => ({ myLastRead: { ...s.myLastRead, [roomId]: Math.max(ack.data.message.id, s.myLastRead[roomId] ?? 0) } }));
   } else {
-    updatePending(roomId, clientMessageId, { sendState: "failed", error: ack.message });
+    const uncertain = ack.code === "TIMEOUT" || ack.code === "OFFLINE" || ack.code === "AUTH_EXPIRED";
+    updatePending(roomId, clientMessageId, { sendState: "failed", error: ack.message, retryable: ack.retryable, uncertain });
     if (ack.code === "AUTH_EXPIRED") lastServerError = "AUTH_EXPIRED";
+  }
+}
+
+/**
+ * 재연결 직후: 결과를 모르는 메시지(시간 초과·연결 끊김)를 같은 clientMessageId 로 다시 보낸다.
+ * 이미 저장됐으면 서버가 저장된 메시지를 돌려주고(duplicate), 아니면 이번에 저장된다 → 어느 쪽이든 1건.
+ */
+function resendUncertain() {
+  for (const [roomId, room] of Object.entries(get().messages)) {
+    for (const m of room.items) {
+      if (m.id === null && m.sendState === "failed" && m.uncertain && m.clientMessageId) {
+        updatePending(Number(roomId), m.key, { sendState: "sending", error: undefined, uncertain: false });
+        void deliver(Number(roomId), m.clientMessageId, m.content);
+      }
+    }
   }
 }
 

@@ -35,6 +35,7 @@ export function ChatEmpty() {
     <div className="flex flex-1 items-center justify-center bg-bg p-6">
       <EmptyState
         icon={<MessageCircle size={28} />}
+        illustration="chat"
         title="채팅방을 선택해 주세요"
         description="예약을 신청하거나 받으면 거래 채팅방이 자동으로 만들어져요. 거래 진행 상황도 채팅방에서 함께 확인할 수 있어요."
       />

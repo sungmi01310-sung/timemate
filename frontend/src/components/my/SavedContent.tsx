@@ -54,7 +54,7 @@ export function SavedContent() {
 function Empty({ icon, title, description, href, label }: { icon: React.ReactNode; title: string; description: string; href: string; label: string }) {
   return (
     <div className="rounded-lg border border-divider bg-surface">
-      <EmptyState icon={icon} title={title} description={description} action={<Button href={href}>{label}</Button>} />
+      <EmptyState icon={icon} illustration="bookmark" title={title} description={description} action={<Button href={href}>{label}</Button>} />
     </div>
   );
 }

@@ -53,6 +53,6 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       throw new UnauthorizedException('사용할 수 없는 계정입니다.');
     }
 
-    return { id: member.id, memberEmail: member.memberEmail, memberRole: member.memberRole, jti: claims.jti, exp: claims.exp ?? 0 };
+    return { id: member.id, memberEmail: member.memberEmail, memberRole: member.memberRole, jti: claims.jti, exp: claims.exp ?? 0, provider: claims.provider };
   }
 }

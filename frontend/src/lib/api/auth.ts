@@ -1,5 +1,5 @@
 import type { CategoryId, User } from "@/types";
-import { apiFetch, type ApiResponse } from "./client";
+import { API_BASE_URL, apiFetch, type ApiResponse } from "./client";
 
 /**
  * [API] 인증 · 회원 — NestJS /api/auth/*, /api/members/*
@@ -7,7 +7,8 @@ import { apiFetch, type ApiResponse } from "./client";
  */
 export interface Member {
   id: number;
-  memberEmail: string;
+  /** 소셜 가입 회원은 이메일이 없을 수 있다 (STEP 13) */
+  memberEmail: string | null;
   memberName: string;
   memberNickname: string;
   memberProfile: string | null;
@@ -113,7 +114,7 @@ export interface NotificationPreferences {
   reminder: boolean;
 }
 export interface MemberSettings {
-  memberEmail: string;
+  memberEmail: string | null;
   memberName: string;
   hasPassword: boolean;
   profileVisibility: ProfileVisibility;
@@ -148,3 +149,88 @@ export const memberApi = {
   saveOnboarding: (input: OnboardingInput) =>
     apiFetch<ApiResponse<Member>>("/members/me/onboarding", { method: "PATCH", body: JSON.stringify(input) }),
 };
+
+/* ── 소셜 로그인 (STEP 13) ───────────────────────────
+ * OAuth 는 서버가 처리한다: 브라우저는 백엔드 시작 주소로 "이동"만 하고(fetch 아님),
+ * 공급자 인증·코드 교환·토큰 발급은 모두 백엔드에서 끝난 뒤 HttpOnly 쿠키로만 로그인된다.
+ * 프론트에는 Client Secret·외부 토큰·JWT 가 오지 않는다.
+ */
+export const SOCIAL_PROVIDERS = ["kakao", "naver", "google"] as const;
+export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
+export const SOCIAL_LABEL: Record<SocialProvider, string> = { kakao: "카카오", naver: "네이버", google: "Google" };
+export const LOGIN_METHOD_LABEL: Record<string, string> = { LOCAL: "이메일", KAKAO: "카카오", NAVER: "네이버", GOOGLE: "Google" };
+
+export type SocialProviderStatus = Record<SocialProvider, boolean>;
+export interface SocialPending {
+  provider: SocialProvider;
+  suggestedNickname: string;
+  maskedEmail: string | null;
+  emailConflict: boolean;
+  expiresAt: string;
+}
+export interface SocialAccountItem {
+  provider: SocialProvider;
+  connected: boolean;
+  linkedAt: string | null;
+  available: boolean;
+}
+export interface SocialAccounts {
+  hasPassword: boolean;
+  memberEmail: string | null;
+  currentLoginMethod: string;
+  loginMethodCount: number;
+  accounts: SocialAccountItem[];
+}
+export interface SocialSignupInput {
+  memberNickname: string;
+  agreeTerms: boolean;
+  agreePrivacy: boolean;
+  agreeMarketing: boolean;
+}
+
+/** 백엔드 OAuth 시작 주소 — 쿼리에는 모드·돌아갈 경로·로그인 유지 여부만 담는다 (토큰 없음) */
+export function socialStartUrl(provider: SocialProvider, opts: { mode?: "login" | "link"; next?: string; remember?: boolean } = {}) {
+  const q = new URLSearchParams({ mode: opts.mode ?? "login" });
+  if (opts.next && opts.next !== "/") q.set("next", opts.next);
+  if (opts.remember !== undefined) q.set("remember", opts.remember ? "1" : "0");
+  return `${API_BASE_URL}/auth/${provider}?${q}`;
+}
+
+export const socialApi = {
+  providers: () => apiFetch<ApiResponse<SocialProviderStatus>>("/auth/social/providers"),
+  /** 가입 대기 정보 — 티켓은 HttpOnly 쿠키(tm_social_signup)로만 오가므로 JS 는 값을 모른다 */
+  pending: () => apiFetch<ApiResponse<SocialPending>>("/auth/social/pending"),
+  signup: (input: SocialSignupInput) => post<Member>("/auth/social/signup", input),
+  /** 같은 이메일의 기존 계정으로 로그인한 뒤, 가입 대기 중인 소셜 계정을 그 계정에 연결 */
+  linkPending: () => post<SocialAccounts>("/auth/social/link-pending"),
+  cancelPending: () => apiFetch<ApiResponse<null>>("/auth/social/pending", { method: "DELETE" }),
+  accounts: () => apiFetch<ApiResponse<SocialAccounts>>("/auth/social-accounts"),
+  unlink: (provider: SocialProvider) => apiFetch<ApiResponse<SocialAccounts>>(`/auth/social-accounts/${provider}`, { method: "DELETE" }),
+};
+
+/** 백엔드가 콜백 실패 시 붙여 보내는 ?social_error= 코드 → 화면 문구 */
+export function socialErrorMessage(code: string | null, provider: string | null) {
+  const label = SOCIAL_LABEL[provider as SocialProvider] ?? "소셜";
+  switch (code) {
+    case "cancelled":
+      return `${label} 로그인을 취소했거나 필수 항목에 동의하지 않았어요. 다시 시도하려면 버튼을 눌러 주세요.`;
+    case "state":
+      return "로그인 요청이 만료되었거나 올바르지 않아요. 처음부터 다시 시도해 주세요.";
+    case "provider":
+      return `${label}에서 인증 정보를 받아오지 못했어요. 잠시 후 다시 시도해 주세요.`;
+    case "not_configured":
+      return `${label} 로그인은 아직 서버에 설정되지 않았어요. 이메일로 로그인해 주세요.`;
+    case "account_unavailable":
+      return "이용이 제한되었거나 탈퇴한 계정이에요. 고객센터로 문의해 주세요.";
+    case "linked_to_other":
+      return `이 ${label} 계정은 이미 다른 TIMEMATE 계정에 연결되어 있어요.`;
+    case "provider_already_linked":
+      return `이미 다른 ${label} 계정이 연결되어 있어요. 기존 연결을 해제한 뒤 다시 시도해 주세요.`;
+    case "login_required":
+      return "계정 연결은 로그인한 상태에서만 할 수 있어요. 로그인 후 다시 시도해 주세요.";
+    case "rate_limited":
+      return "요청이 너무 많아요. 잠시 후 다시 시도해 주세요.";
+    default:
+      return code ? "소셜 로그인 중 문제가 발생했어요. 다시 시도해 주세요." : "";
+  }
+}

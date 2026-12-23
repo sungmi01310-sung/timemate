@@ -1,7 +1,12 @@
-import { BadRequestException, ConflictException, HttpException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  HttpException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ChatService } from './chat.service.js';
-import { PresenceRegistry } from './presence.registry.js';
+import { ChatError } from '../../type/chat.type.js';
 
 const room = (status = 'CONFIRMED') => ({
   id: 4,
@@ -26,7 +31,11 @@ const room = (status = 'CONFIRMED') => ({
   ],
 });
 
-const msg = (id: number, senderId: number | null, clientMessageId: string | null = null) => ({
+const msg = (
+  id: number,
+  senderId: number | null,
+  clientMessageId: string | null = null,
+) => ({
   id,
   roomId: 4,
   type: senderId === null ? 'SYSTEM' : 'TEXT',
@@ -42,10 +51,16 @@ const CID = 'client-0001';
 function setup(status = 'CONFIRMED') {
   const repo = {
     findRoomForMember: vi.fn((roomId: number, memberId: number) =>
-      Promise.resolve(roomId === 4 && (memberId === 10 || memberId === 20) ? room(status) : null),
+      Promise.resolve(
+        roomId === 4 && (memberId === 10 || memberId === 20)
+          ? room(status)
+          : null,
+      ),
     ),
     findOwnMessageByClientId: vi.fn().mockResolvedValue(null),
-    createTextMessage: vi.fn((_r: number, s: number, _c: string, cid: string) => Promise.resolve(msg(101, s, cid))),
+    createTextMessage: vi.fn((_r: number, s: number, _c: string, cid: string) =>
+      Promise.resolve(msg(101, s, cid)),
+    ),
     messageInRoom: vi.fn().mockResolvedValue({ id: 1 }),
     moveReadForward: vi.fn().mockResolvedValue(true),
     findParticipant: vi.fn().mockResolvedValue({ lastReadMessageId: 100 }),
@@ -54,7 +69,15 @@ function setup(status = 'CONFIRMED') {
     findMessagesByIds: vi.fn().mockResolvedValue([]),
   };
   const redis = { increment: vi.fn().mockResolvedValue(1) };
-  const service = new ChatService(repo as never, redis as never, new PresenceRegistry());
+  const presence = {
+    onlineMap: vi.fn().mockResolvedValue(new Map()),
+    lastSeen: vi.fn().mockResolvedValue(null),
+  };
+  const service = new ChatService(
+    repo as never,
+    redis as never,
+    presence as never,
+  );
   return { repo, redis, service };
 }
 
@@ -62,34 +85,117 @@ describe('ChatService.send', () => {
   it('저장된 메시지를 돌려준다 (내용은 앞뒤 공백 제거, 보낸 사람은 인증 정보의 id)', async () => {
     const { repo, service } = setup();
     const r = await service.send(20, 4, '  안녕하세요  ', CID);
-    expect(repo.createTextMessage).toHaveBeenCalledWith(4, 20, '안녕하세요', CID);
+    expect(repo.createTextMessage).toHaveBeenCalledWith(
+      4,
+      20,
+      '안녕하세요',
+      CID,
+    );
     expect(r.duplicate).toBe(false);
     expect(r.message.senderId).toBe(20);
   });
 
   it.each([
     ['빈 문자열', '   '],
-    ['1000자 초과', 'a'.repeat(1001)],
     ['문자열이 아님', 123],
   ])('%s → 400', async (_n, content) => {
     const { repo, service } = setup();
-    await expect(service.send(20, 4, content, CID)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.send(20, 4, content, CID)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
     expect(repo.createTextMessage).not.toHaveBeenCalled();
+  });
+
+  it('1000자 초과 → MESSAGE_TOO_LONG (재시도 불가), 저장하지 않음', async () => {
+    const { repo, service } = setup();
+    await expect(
+      service.send(20, 4, 'a'.repeat(1001), CID),
+    ).rejects.toMatchObject({ code: 'MESSAGE_TOO_LONG' });
+    expect(repo.createTextMessage).not.toHaveBeenCalled();
+  });
+
+  it('같은 clientMessageId 에 다른 내용 → MESSAGE_CONFLICT', async () => {
+    const { repo, service } = setup();
+    repo.findOwnMessageByClientId.mockResolvedValue(msg(77, 20, CID)); // 저장된 내용은 "hi"
+    const err = await service
+      .send(20, 4, '다른 내용', CID)
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ChatError);
+    expect(err).toMatchObject({ code: 'MESSAGE_CONFLICT' });
+    expect(repo.createTextMessage).not.toHaveBeenCalled();
+  });
+
+  it('같은 clientMessageId 를 다른 방에 → MESSAGE_CONFLICT', async () => {
+    const { repo, service } = setup();
+    repo.findOwnMessageByClientId.mockResolvedValue({
+      ...msg(77, 20, CID),
+      roomId: 5,
+    });
+    await expect(service.send(20, 4, 'hi', CID)).rejects.toMatchObject({
+      code: 'MESSAGE_CONFLICT',
+    });
+  });
+
+  it('동시 요청에서 진 쪽(P2002)이 다른 내용이면 MESSAGE_CONFLICT', async () => {
+    const { repo, service } = setup();
+    repo.createTextMessage.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('dup', {
+        code: 'P2002',
+        clientVersion: 'x',
+      }),
+    );
+    repo.findOwnMessageByClientId
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(msg(88, 20, CID));
+    await expect(service.send(20, 4, '다른 내용', CID)).rejects.toMatchObject({
+      code: 'MESSAGE_CONFLICT',
+    });
+  });
+
+  it('Prisma 저장 오류 → DATABASE_ERROR (재시도 가능, 내부 정보 없음)', async () => {
+    const { repo, service } = setup();
+    repo.createTextMessage.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('Deadlock found', {
+        code: 'P2034',
+        clientVersion: 'x',
+      }),
+    );
+    const err = await service.send(20, 4, 'hi', CID).catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: 'DATABASE_ERROR' });
+    expect((err as Error).message).not.toContain('Deadlock');
+  });
+
+  it('Redis 장애 시에도 전송 제한은 서버 메모리로 계속 동작 (채팅은 계속)', async () => {
+    const { repo, redis, service } = setup();
+    redis.increment.mockRejectedValue(new Error('redis down'));
+    for (let i = 0; i < 10; i++)
+      await service.send(20, 4, 'hi', `client-00${10 + i}`);
+    expect(repo.createTextMessage).toHaveBeenCalledTimes(10);
+    const err = await service
+      .send(20, 4, 'hi', 'client-0099')
+      .catch((e: unknown) => e);
+    expect((err as HttpException).getStatus()).toBe(429);
   });
 
   it('1000자는 허용', async () => {
     const { service } = setup();
-    await expect(service.send(20, 4, 'a'.repeat(1000), CID)).resolves.toBeTruthy();
+    await expect(
+      service.send(20, 4, 'a'.repeat(1000), CID),
+    ).resolves.toBeTruthy();
   });
 
   it('clientMessageId 형식 오류 → 400', async () => {
     const { service } = setup();
-    await expect(service.send(20, 4, 'hi', 'bad id!')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.send(20, 4, 'hi', 'bad id!')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
   });
 
   it('참여자가 아니면 404 (방 존재 여부를 알려주지 않음)', async () => {
     const { repo, service } = setup();
-    await expect(service.send(99, 4, 'hi', CID)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.send(99, 4, 'hi', CID)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
     expect(repo.createTextMessage).not.toHaveBeenCalled();
   });
 
@@ -105,8 +211,15 @@ describe('ChatService.send', () => {
 
   it('동시에 같은 clientMessageId 저장 (P2002) → 먼저 저장된 메시지 반환', async () => {
     const { repo, service } = setup();
-    repo.createTextMessage.mockRejectedValue(new Prisma.PrismaClientKnownRequestError('dup', { code: 'P2002', clientVersion: 'x' }));
-    repo.findOwnMessageByClientId.mockResolvedValueOnce(null).mockResolvedValueOnce(msg(88, 20, CID));
+    repo.createTextMessage.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('dup', {
+        code: 'P2002',
+        clientVersion: 'x',
+      }),
+    );
+    repo.findOwnMessageByClientId
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(msg(88, 20, CID));
     const r = await service.send(20, 4, 'hi', CID);
     expect(r).toMatchObject({ duplicate: true, message: { id: 88 } });
   });
@@ -120,11 +233,16 @@ describe('ChatService.send', () => {
     expect(repo.createTextMessage).not.toHaveBeenCalled();
   });
 
-  it.each(['REJECTED', 'CANCELLED'])('%s 거래 채팅방은 읽기 전용 → 409', async (status) => {
-    const { repo, service } = setup(status);
-    await expect(service.send(20, 4, 'hi', CID)).rejects.toBeInstanceOf(ConflictException);
-    expect(repo.createTextMessage).not.toHaveBeenCalled();
-  });
+  it.each(['REJECTED', 'CANCELLED'])(
+    '%s 거래 채팅방은 읽기 전용 → 409',
+    async (status) => {
+      const { repo, service } = setup(status);
+      await expect(service.send(20, 4, 'hi', CID)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(repo.createTextMessage).not.toHaveBeenCalled();
+    },
+  );
 
   it('DB 저장 실패는 그대로 실패 (성공으로 돌려주지 않음)', async () => {
     const { repo, service } = setup();
@@ -137,7 +255,9 @@ describe('ChatService.read', () => {
   it('다른 방의 메시지 id → 400', async () => {
     const { repo, service } = setup();
     repo.messageInRoom.mockResolvedValue(null);
-    await expect(service.read(20, 4, 500)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.read(20, 4, 500)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
     expect(repo.moveReadForward).not.toHaveBeenCalled();
   });
 
@@ -150,26 +270,20 @@ describe('ChatService.read', () => {
 
   it('id 형식 오류 → 400', async () => {
     const { service } = setup();
-    await expect(service.read(20, 4, '5')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.read(20, 4, '5')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
   });
 });
 
 describe('ChatService.toMessage', () => {
   it('다른 사람의 clientMessageId 는 노출하지 않는다', () => {
     const { service } = setup();
-    expect(service.toMessage(msg(1, 20, CID) as never, 10).clientMessageId).toBeNull();
-    expect(service.toMessage(msg(1, 20, CID) as never, 20).clientMessageId).toBe(CID);
-  });
-});
-
-describe('PresenceRegistry (다중 탭)', () => {
-  it('첫 연결에만 온라인, 마지막 연결이 끊길 때만 오프라인', () => {
-    const p = new PresenceRegistry();
-    expect(p.add(1)).toBe(true);
-    expect(p.add(1)).toBe(false);
-    expect(p.remove(1)).toBe(false);
-    expect(p.isOnline(1)).toBe(true);
-    expect(p.remove(1)).toBe(true);
-    expect(p.isOnline(1)).toBe(false);
+    expect(
+      service.toMessage(msg(1, 20, CID) as never, 10).clientMessageId,
+    ).toBeNull();
+    expect(
+      service.toMessage(msg(1, 20, CID) as never, 20).clientMessageId,
+    ).toBe(CID);
   });
 });

@@ -2,8 +2,9 @@
 
 서비스 소개 페이지(`/onboarding`)에 들어갈 실사 사진 목록이다.
 
-- 넣는 위치: `frontend/public/images/about/`
-- 파일 이름은 아래 표와 정확히 같아야 한다. 코드는 `frontend/src/components/about/photos.ts`에 있다.
+> 2026-12-24: 디자인 에셋 패키지 사진으로 8칸을 모두 채웠다 (`docs/DESIGN_ASSET_APPLY.md`). 아래 목록은 사진을 다시 만들 때의 참고용이다.
+
+- 넣는 위치: `frontend/public/images/` 아래 아무 경로 — `frontend/src/components/about/photos.ts`의 `file`(public/images 기준 경로)과 `position`(초점)을 맞춘다.
 - 파일을 넣고 프론트엔드를 다시 빌드하면 사진이 자동으로 나온다. 파일이 없으면 블루 그라데이션 그래픽이 대신 보이고, 없는 파일을 요청하지 않으므로 404도 생기지 않는다.
 - 형식: WebP, 품질 80 안팎, 장당 400KB 이하
 - 화면에 따라 잘려 보이므로 인물과 손은 가운데 60% 안에 둔다.

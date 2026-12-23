@@ -1,13 +1,38 @@
 import { HttpException, Logger, type OnModuleDestroy } from '@nestjs/common';
-import { ConnectedSocket, MessageBody, SubscribeMessage, WebSocketGateway, WebSocketServer, type OnGatewayInit } from '@nestjs/websockets';
+import {
+  ConnectedSocket,
+  MessageBody,
+  SubscribeMessage,
+  WebSocketGateway,
+  WebSocketServer,
+  type OnGatewayInit,
+} from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
 import { PostService } from '../../service/community/post.service.js';
 import { CommunityEvents } from '../../service/community/community.events.js';
-import type { ChatAck, SocketData } from '../../type/chat.type.js';
-import type { CommunityClientToServerEvents, CommunityServerToClientEvents } from '../../type/community-socket.type.js';
+import {
+  RETRYABLE,
+  type ChatAck,
+  type ChatErrorCode,
+  type SocketData,
+} from '../../type/chat.type.js';
+import type {
+  CommunityClientToServerEvents,
+  CommunityServerToClientEvents,
+} from '../../type/community-socket.type.js';
 
-type CommunityServer = Server<CommunityClientToServerEvents, CommunityServerToClientEvents, Record<string, never>, SocketData>;
-type CommunitySocket = Socket<CommunityClientToServerEvents, CommunityServerToClientEvents, Record<string, never>, SocketData>;
+type CommunityServer = Server<
+  CommunityClientToServerEvents,
+  CommunityServerToClientEvents,
+  Record<string, never>,
+  SocketData
+>;
+type CommunitySocket = Socket<
+  CommunityClientToServerEvents,
+  CommunityServerToClientEvents,
+  Record<string, never>,
+  SocketData
+>;
 
 const postRoom = (postId: number) => `post:${postId}`;
 const userRoom = (memberId: number) => `user:${memberId}`;
@@ -40,18 +65,40 @@ export class CommunityGateway implements OnGatewayInit, OnModuleDestroy {
 
   afterInit() {
     const on = this.unsubscribers;
-    on.push(this.events.on('post.updated', (e) => this.server.to(postRoom(e.postId)).emit('post:updated', e)));
-    on.push(this.events.on('comment.created', (e) => this.server.to(postRoom(e.postId)).emit('comment:created', e)));
-    on.push(this.events.on('comment.updated', (e) => this.server.to(postRoom(e.postId)).emit('comment:updated', e)));
-    on.push(this.events.on('comment.deleted', (e) => this.server.to(postRoom(e.postId)).emit('comment:deleted', e)));
+    on.push(
+      this.events.on('post.updated', (e) =>
+        this.server.to(postRoom(e.postId)).emit('post:updated', e),
+      ),
+    );
+    on.push(
+      this.events.on('comment.created', (e) =>
+        this.server.to(postRoom(e.postId)).emit('comment:created', e),
+      ),
+    );
+    on.push(
+      this.events.on('comment.updated', (e) =>
+        this.server.to(postRoom(e.postId)).emit('comment:updated', e),
+      ),
+    );
+    on.push(
+      this.events.on('comment.deleted', (e) =>
+        this.server.to(postRoom(e.postId)).emit('comment:deleted', e),
+      ),
+    );
     on.push(
       this.events.on('group.updated', (e) => {
-        if (e.memberIds.length) this.server.to([...new Set(e.memberIds)].map(userRoom)).emit('group:updated', { groupId: e.groupId });
+        if (e.memberIds.length)
+          this.server
+            .to([...new Set(e.memberIds)].map(userRoom))
+            .emit('group:updated', { groupId: e.groupId });
       }),
     );
     on.push(
       this.events.on('challenge.updated', (e) => {
-        if (e.memberIds.length) this.server.to([...new Set(e.memberIds)].map(userRoom)).emit('challenge:updated', { challengeId: e.challengeId });
+        if (e.memberIds.length)
+          this.server
+            .to([...new Set(e.memberIds)].map(userRoom))
+            .emit('challenge:updated', { challengeId: e.challengeId });
       }),
     );
   }
@@ -61,38 +108,61 @@ export class CommunityGateway implements OnGatewayInit, OnModuleDestroy {
   }
 
   /** 인증·만료 확인 후 처리 — 예외는 ack 실패로 (연결은 유지) */
-  private async guard<T>(client: CommunitySocket, fn: () => Promise<T>): Promise<ChatAck<T>> {
-    if (!client.data.memberId) return { ok: false, code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' };
-    if (Date.now() >= client.data.exp * 1000) return { ok: false, code: 'AUTH_EXPIRED', message: '로그인이 만료되었습니다.' };
+  private async guard<T>(
+    client: CommunitySocket,
+    fn: () => Promise<T>,
+  ): Promise<ChatAck<T>> {
+    const fail = (code: ChatErrorCode, message: string) => ({
+      ok: false as const,
+      code,
+      message,
+      retryable: RETRYABLE[code],
+    });
+    if (!client.data.memberId)
+      return fail('UNAUTHENTICATED', '로그인이 필요해요.');
+    if (Date.now() >= client.data.exp * 1000)
+      return fail('AUTH_EXPIRED', '로그인이 만료되었습니다.');
     try {
       return { ok: true, data: await fn() };
     } catch (e) {
       if (e instanceof HttpException) {
         const s = e.getStatus();
-        return { ok: false, code: s === 400 ? 'VALIDATION' : 'NOT_FOUND', message: e.message };
+        return fail(s === 400 ? 'VALIDATION' : 'NOT_FOUND', e.message);
       }
-      this.logger.error(e instanceof Error ? (e.stack ?? e.message) : String(e));
-      return { ok: false, code: 'INTERNAL', message: '일시적인 오류가 발생했어요.' };
+      this.logger.error(
+        e instanceof Error ? (e.stack ?? e.message) : String(e),
+      );
+      return fail('INTERNAL', '일시적인 오류가 발생했어요.');
     }
   }
 
   @SubscribeMessage('community:join')
-  join(@ConnectedSocket() client: CommunitySocket, @MessageBody() payload: unknown) {
+  join(
+    @ConnectedSocket() client: CommunitySocket,
+    @MessageBody() payload: unknown,
+  ) {
     return this.guard(client, async () => {
       const postId = postIdOf(payload);
-      if (!postId) throw new HttpException('게시글 정보가 올바르지 않아요.', 400);
+      if (!postId)
+        throw new HttpException('게시글 정보가 올바르지 않아요.', 400);
       await this.postService.assertReadable(postId); // 없거나 삭제된 글이면 404/410
-      for (const room of client.rooms) if (room.startsWith('post:') && room !== postRoom(postId)) await client.leave(room);
+      for (const room of client.rooms)
+        if (room.startsWith('post:') && room !== postRoom(postId))
+          await client.leave(room);
       await client.join(postRoom(postId));
       return { postId };
     });
   }
 
   @SubscribeMessage('community:leave')
-  leave(@ConnectedSocket() client: CommunitySocket, @MessageBody() payload: unknown) {
+  leave(
+    @ConnectedSocket() client: CommunitySocket,
+    @MessageBody() payload: unknown,
+  ) {
     return this.guard(client, async () => {
       const postId = postIdOf(payload);
-      if (!postId) throw new HttpException('게시글 정보가 올바르지 않아요.', 400);
+      if (!postId)
+        throw new HttpException('게시글 정보가 올바르지 않아요.', 400);
       await client.leave(postRoom(postId));
       return { postId };
     });

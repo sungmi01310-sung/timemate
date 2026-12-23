@@ -52,6 +52,7 @@ export function ChallengeListPage() {
     <div className="-mt-6 -mb-16 bg-surface pb-16 md:-mt-8 lg:-mt-10">
       <ListHero
         title="작은 실천이 만드는 큰 변화."
+        image="/images/timemate/community/challenges-hero.webp"
         desc="매일의 성장을 기록하고 메이트들과 함께 목표를 달성해 보세요."
         action={
           <Button href={createHref} leftIcon={<Plus size={18} />}>

@@ -212,7 +212,7 @@ function CalendarInner({ today }: { today: string }) {
           </Button>
         </div>
         {selectedEvents.length === 0 ? (
-          <EmptyState title="이 날은 일정이 없어요" description="개인 일정을 추가하거나 재능 교환을 신청해 보세요." />
+          <EmptyState illustration="calendar" title="이 날은 일정이 없어요" description="개인 일정을 추가하거나 재능 교환을 신청해 보세요." />
         ) : (
           <ul className="flex flex-col gap-2">
             {selectedEvents.map((e) => (

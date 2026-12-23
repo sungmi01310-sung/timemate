@@ -97,7 +97,7 @@ export function ChallengeDetailPage() {
       </Link>
 
       <div className="mb-8 aspect-[21/9] overflow-hidden rounded-2xl bg-pastel! md:mb-10">
-        <TalentImage src={c.imageUrl ?? undefined} category={c.category} className="size-full bg-pastel!" />
+        <TalentImage src={c.imageUrl ?? undefined} category={c.category} seed={c.id} className="size-full bg-pastel!" />
       </div>
 
       <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_320px] lg:gap-12">

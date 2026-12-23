@@ -244,7 +244,7 @@ function TalentDetailView({ talent }: { talent: TalentDetailResponse }) {
       <div className="overflow-hidden rounded-lg">
         <TalentImage
           src={talent.images[0]}
-          category={talent.category}
+          category={talent.category} seed={talent.id}
           alt={`${talent.title} 대표 이미지`}
           className="aspect-[4/3] w-full animate-fade-in bg-pastel! sm:aspect-[16/8] lg:aspect-[21/9]"
           iconClassName="size-16 md:size-24"

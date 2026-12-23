@@ -14,7 +14,9 @@ datasource db {
 
 enum AuthProvider {
   LOCAL
-  // 소셜 로그인은 추후 단계에서 추가 (GOOGLE, KAKAO, NAVER)
+  KAKAO /// STEP 13 소셜 로그인
+  NAVER
+  GOOGLE
 }
 
 enum MemberRole {
@@ -49,7 +51,8 @@ enum MemberCategoryKind {
 
 model Member {
   id                 Int          @id @default(autoincrement())
-  memberEmail        String       @unique @db.VarChar(191)
+  /// STEP 13: 이메일을 제공하지 않은(또는 인증되지 않은) 소셜 가입자는 null — MySQL UNIQUE 는 NULL 을 여러 개 허용
+  memberEmail        String?      @unique @db.VarChar(191)
   memberName         String       @db.VarChar(50)
   memberNickname     String       @unique @db.VarChar(30)
   memberProfile      String?      @db.VarChar(500)
@@ -114,15 +117,20 @@ model Member {
   @@map("tbl_member")
 }
 
+/// 로그인 수단 — LOCAL(이메일·비밀번호) 또는 소셜(KAKAO·NAVER·GOOGLE). 회원 1명이 여러 수단을 가질 수 있다.
 model AuthAccount {
   id               Int          @id @default(autoincrement())
   memberProvider   AuthProvider
+  /// 소셜 공급자의 고유 사용자 ID (LOCAL 은 null)
   memberProviderId String?      @db.VarChar(191)
   memberPassword   String?      @db.VarChar(100)
   memberId         Int
+  /// 연결(가입)한 시각 — STEP 13
+  linkedAt         DateTime     @default(now())
   member           Member       @relation(fields: [memberId], references: [id], onDelete: Cascade)
 
-  @@unique([memberId, memberProvider])
+  @@unique([memberId, memberProvider]) /// 회원당 공급자별 1개
+  @@unique([memberProvider, memberProviderId]) /// 같은 소셜 계정이 두 회원에 연결되지 않도록 (STEP 13)
   @@map("tbl_auth_account")
 }
 
@@ -346,6 +354,8 @@ model CoinLedger {
   description           String     @db.VarChar(200)
   /// 같은 작업이 두 번 기록되지 않도록 (예: lock:12, settle-in:12, grant:initial:3)
   idempotencyKey        String     @unique @db.VarChar(100)
+  /// STEP 15 — 같은 작업(예: 정산 차감+적립)에서 나온 원장들을 묶는 ID (UUID). STEP 14 이전 행은 NULL
+  transactionId         String?    @db.VarChar(36)
   createdAt             DateTime   @default(now())
 
   wallet  Wallet   @relation(fields: [walletId], references: [id], onDelete: Restrict)
@@ -353,6 +363,7 @@ model CoinLedger {
 
   @@index([walletId, createdAt])
   @@index([bookingId])
+  @@index([transactionId])
   @@map("tbl_coin_ledger")
 }
 
@@ -391,6 +402,69 @@ model Settlement {
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
 
   @@map("tbl_settlement")
+}
+
+// ─────────────────────────── STEP 15 결제 신뢰성 ───────────────────────────
+
+enum IdempotencyStatus {
+  PROCESSING
+  COMPLETED
+}
+
+/// 결제 API 멱등성 기록 — 결제 변경과 같은 트랜잭션에서 저장된다 (롤백되면 기록도 없음)
+/// (memberId, operation, idempotencyKey) UNIQUE: 같은 키 재전송 → 저장된 결과 반환, 다른 요청 내용 → 충돌
+model IdempotencyRecord {
+  id             Int               @id @default(autoincrement())
+  memberId       Int
+  /// 작업 유형 (booking.confirm / booking.complete / booking.cancel)
+  operation      String            @db.VarChar(40)
+  idempotencyKey String            @db.VarChar(64)
+  /// 요청 내용 SHA-256 (작업 + 대상 + 본문)
+  requestHash    String            @db.Char(64)
+  bookingId      Int?
+  status         IdempotencyStatus @default(PROCESSING)
+  /// 처리 결과 요약 (예: { refunded: 2 })
+  result         Json?
+  transactionId  String?           @db.VarChar(36)
+  createdAt      DateTime          @default(now())
+  completedAt    DateTime?
+
+  @@unique([memberId, operation, idempotencyKey])
+  @@index([bookingId])
+  @@map("tbl_idempotency_record")
+}
+
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  PUBLISHED
+  FAILED
+}
+
+/// Transactional Outbox — 거래·코인 변경과 같은 트랜잭션에 이벤트를 기록하고, 커밋 후 워커가 발행한다
+model OutboxEvent {
+  id               Int          @id @default(autoincrement())
+  /// 이벤트 ID (UUID) — 받는 쪽 중복 제거 기준
+  eventId          String       @unique @db.Char(36)
+  eventType        String       @db.VarChar(50)
+  aggregateType    String       @db.VarChar(30)
+  aggregateId      Int
+  /// 같은 거래 안에서 증가하는 버전 (상태 이력 id)
+  aggregateVersion Int
+  payload          Json
+  status           OutboxStatus @default(PENDING)
+  attempts         Int          @default(0)
+  /// 이 시각 이후에 발행 시도 (재시도 대기)
+  availableAt      DateTime     @default(now())
+  claimedBy        String?      @db.VarChar(64)
+  claimedUntil     DateTime?
+  lastError        String?      @db.VarChar(200)
+  createdAt        DateTime     @default(now())
+  publishedAt      DateTime?
+
+  @@index([status, availableAt])
+  @@index([aggregateType, aggregateId])
+  @@map("tbl_outbox_event")
 }
 
 enum DisputeReason {

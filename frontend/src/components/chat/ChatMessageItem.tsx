@@ -124,10 +124,12 @@ export function ChatMessageBubble({
               <AlertCircle size={13} aria-hidden />
               {message.error ?? "전송하지 못했어요."}
             </span>
-            <button type="button" onClick={onRetry} className="inline-flex items-center gap-0.5 font-semibold text-point-strong hover:underline">
-              <RotateCw size={12} aria-hidden />
-              재전송
-            </button>
+            {message.retryable !== false && (
+              <button type="button" onClick={onRetry} className="inline-flex items-center gap-0.5 font-semibold text-point-strong hover:underline">
+                <RotateCw size={12} aria-hidden />
+                재전송
+              </button>
+            )}
             <button type="button" onClick={onDiscard} className="inline-flex items-center gap-0.5 text-fg-muted hover:underline" aria-label="보내지 못한 메시지 삭제">
               <Trash2 size={12} aria-hidden />
               삭제

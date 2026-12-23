@@ -1,20 +1,20 @@
 /**
- * 서비스 소개 페이지 실사 이미지 자리.
+ * 서비스 소개 페이지 실사 이미지.
  *
- * 파일을 frontend/public/images/about/ 에 아래 이름으로 넣고 다시 빌드하면 자동으로 사진이 나온다.
- * (page.tsx 가 빌드할 때 파일이 있는지 확인한다. 없으면 브랜드 그래픽으로 대신 보여 주고,
- *  없는 파일을 요청하지 않으므로 404 오류도 생기지 않는다.)
- * 이미지 제작 프롬프트는 docs/design-renewal.md 에 정리했다.
+ * file 은 frontend/public/images/ 기준 경로. page.tsx 가 빌드할 때 파일이 있는지 확인하고,
+ * 없으면 브랜드 그래픽으로 대신 보여 준다 (없는 파일을 요청하지 않으므로 404 도 없다).
+ * 사진은 디자인 에셋 패키지(TIMEMATE_Design_Assets)의 AI 생성 시안 — 실제 회원·제공자가 아니므로 설명용 장식으로만 쓴다.
+ * position 은 object-position (인물이 한쪽에 있는 사진의 초점)
  */
 export const ABOUT_PHOTOS = {
-  philosophy: { file: "philosophy-portrait.webp", alt: "노트북 앞에서 웃으며 이야기하는 두 사람" },
-  dev: { file: "exchange-dev.webp", alt: "모니터 앞에서 코드를 함께 보며 설명하는 모습" },
-  design: { file: "exchange-design.webp", alt: "태블릿으로 디자인 시안을 함께 수정하는 모습" },
-  sports: { file: "exchange-sports.webp", alt: "공원에서 러닝 자세를 알려 주는 모습" },
-  language: { file: "exchange-language.webp", alt: "카페에서 외국어로 대화를 연습하는 두 사람" },
-  community: { file: "community-board.webp", alt: "휴대폰으로 서로의 후기를 읽으며 웃는 사람들" },
-  group: { file: "community-group.webp", alt: "테이블에 둘러앉아 스터디를 하는 사람들" },
-  challenge: { file: "community-challenge.webp", alt: "아침 러닝을 마치고 인증 사진을 찍는 사람" },
+  philosophy: { file: "timemate/main/hero-learning.webp", alt: "노트북 앞에서 웃으며 이야기하는 두 사람", position: "100% 50%" },
+  dev: { file: "timemate/talent/react-mentoring.webp", alt: "노트북 화면을 가리키며 코드를 설명하는 모습", position: "50% 50%" },
+  design: { file: "timemate/talent/uiux-design.webp", alt: "태블릿에 앱 화면 시안을 그리는 모습", position: "50% 50%" },
+  sports: { file: "timemate/challenge/exercise.webp", alt: "트랙에서 러닝화 끈을 묶는 모습", position: "70% 50%" },
+  language: { file: "timemate/category/language.webp", alt: "책을 펴 두고 외국어로 대화를 연습하는 두 사람", position: "50% 50%" },
+  community: { file: "timemate/about/community.webp", alt: "테이블에 모여 이야기하며 웃는 사람들", position: "50% 50%" },
+  group: { file: "timemate/study/reading.webp", alt: "테이블에 둘러앉아 책을 읽으며 이야기하는 사람들", position: "50% 50%" },
+  challenge: { file: "timemate/challenge/daily-coding.webp", alt: "노트북으로 매일 코딩 기록을 이어 가는 모습", position: "40% 50%" },
 } as const;
 
 export type AboutPhotoKey = keyof typeof ABOUT_PHOTOS;

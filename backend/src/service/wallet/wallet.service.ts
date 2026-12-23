@@ -1,14 +1,23 @@
 import { ConflictException, Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { CoinLockStatus, LedgerType, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { INITIAL_GRANT_COINS, LEDGER_KEY } from '../../config/coin.constants.js';
+import { PaymentException } from '../../common/exception/payment.exception.js';
 
 type Tx = Prisma.TransactionClient;
 
-/** 코인 부족 — 409 + 필요/보유 코인 정보 */
-export class InsufficientCoinException extends ConflictException {
+/** 코인 부족 — 409 INSUFFICIENT_BALANCE + 필요/보유 코인 정보 */
+export class InsufficientCoinException extends PaymentException {
   constructor(required: number, available: number) {
-    super(`사용 가능한 Time Coin 이 부족해요. (필요 ${required} TC / 사용 가능 ${available} TC)`);
+    super('INSUFFICIENT_BALANCE', `사용 가능한 Time Coin 이 부족해요. (필요 ${required} TC / 사용 가능 ${available} TC)`);
+  }
+}
+
+/** 코인 수량 검증 — 양의 정수만 (float·음수·범위 초과 차단). 금액은 항상 예약 스냅샷에서 온다 */
+export function assertCoinAmount(amount: number) {
+  if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 1000) {
+    throw new PaymentException('INVALID_COIN_AMOUNT', '코인 수량이 올바르지 않아요.');
   }
 }
 
@@ -54,7 +63,7 @@ export class WalletService {
   private async writeLedger(
     tx: Tx,
     walletId: number,
-    entry: { type: LedgerType; availableDelta: number; lockedDelta: number; description: string; idempotencyKey: string; bookingId?: number },
+    entry: { type: LedgerType; availableDelta: number; lockedDelta: number; description: string; idempotencyKey: string; bookingId?: number; transactionId?: string },
   ) {
     const w = await tx.wallet.findUniqueOrThrow({ where: { id: walletId } });
     return tx.coinLedger.create({
@@ -68,12 +77,13 @@ export class WalletService {
         lockedBalanceAfter: w.lockedBalance,
         description: entry.description,
         idempotencyKey: entry.idempotencyKey,
+        transactionId: entry.transactionId ?? null,
       },
     });
   }
 
   /** 초기 지급 (회원당 1회). 이미 지급했으면 false */
-  async grantInitial(tx: Tx, memberId: number) {
+  async grantInitial(tx: Tx, memberId: number, transactionId: string = randomUUID()) {
     const key = LEDGER_KEY.initialGrant(memberId);
     const wallet = await this.ensureWallet(memberId, tx);
     if (await tx.coinLedger.findUnique({ where: { idempotencyKey: key }, select: { id: true } })) return false;
@@ -84,6 +94,7 @@ export class WalletService {
       lockedDelta: 0,
       description: `신규 회원 초기 지급 ${INITIAL_GRANT_COINS} TC`,
       idempotencyKey: key, // 동시에 두 번 실행돼도 UNIQUE 충돌로 한 쪽은 롤백
+      transactionId,
     });
     return true;
   }
@@ -106,12 +117,17 @@ export class WalletService {
       lockedDelta: 0,
       description: `회원 탈퇴 · 남은 코인 ${w.availableBalance} TC 소멸`,
       idempotencyKey: LEDGER_KEY.withdrawForfeit(memberId),
+      transactionId: randomUUID(),
     });
     return w.availableBalance;
   }
 
   /** 거래 확정: 사용 가능 → 잠금 (호출 전에 lockWallets 필요) */
-  async lockForBooking(tx: Tx, p: { bookingId: number; memberId: number; amount: number; title: string }) {
+  async lockForBooking(tx: Tx, p: { bookingId: number; memberId: number; amount: number; title: string; transactionId: string }) {
+    assertCoinAmount(p.amount);
+    if (await tx.coinLock.findUnique({ where: { bookingId: p.bookingId }, select: { id: true } })) {
+      throw new PaymentException('COIN_ALREADY_LOCKED', '이미 코인이 잠긴 거래예요.');
+    }
     const wallet = await tx.wallet.findUniqueOrThrow({ where: { memberId: p.memberId } });
     const { count } = await tx.wallet.updateMany({
       where: { id: wallet.id, availableBalance: { gte: p.amount } },
@@ -127,18 +143,23 @@ export class WalletService {
       description: `거래 확정 · ${p.title}`,
       idempotencyKey: LEDGER_KEY.lock(p.bookingId),
       bookingId: p.bookingId,
+      transactionId: p.transactionId,
     });
   }
 
   /** 취소: 잠금 → 사용 가능 반환. 잠긴 코인이 없으면 null (확정 전 취소) */
-  async refundBooking(tx: Tx, bookingId: number, title: string) {
+  async refundBooking(tx: Tx, bookingId: number, title: string, transactionId: string) {
     const lock = await tx.coinLock.findUnique({ where: { bookingId } });
     if (!lock) return null;
     const { count } = await tx.coinLock.updateMany({
       where: { id: lock.id, status: CoinLockStatus.LOCKED },
       data: { status: CoinLockStatus.RELEASED, releasedAt: new Date() },
     });
-    if (count === 0) throw new ConflictException('이미 반환되었거나 정산된 거래예요.');
+    if (count === 0) {
+      throw lock.status === CoinLockStatus.SETTLED
+        ? new PaymentException('ALREADY_SETTLED', '이미 정산된 거래예요.')
+        : new PaymentException('ALREADY_REFUNDED', '이미 반환된 거래예요.');
+    }
 
     const updated = await tx.wallet.updateMany({
       where: { id: lock.walletId, lockedBalance: { gte: lock.amount } },
@@ -152,19 +173,24 @@ export class WalletService {
       description: `거래 취소 · 코인 반환 · ${title}`,
       idempotencyKey: LEDGER_KEY.refund(bookingId),
       bookingId,
+      transactionId,
     });
     return lock.amount;
   }
 
   /** 정산: 신청자 잠금 코인 → 제공자 사용 가능 코인 (호출 전에 두 지갑 lockWallets 필요) */
-  async settleBooking(tx: Tx, p: { bookingId: number; requesterId: number; providerId: number; title: string }) {
+  async settleBooking(tx: Tx, p: { bookingId: number; requesterId: number; providerId: number; title: string; transactionId: string }) {
     const lock = await tx.coinLock.findUnique({ where: { bookingId: p.bookingId } });
     if (!lock) throw new ConflictException('잠긴 코인이 없어 정산할 수 없어요.');
     const { count } = await tx.coinLock.updateMany({
       where: { id: lock.id, status: CoinLockStatus.LOCKED },
       data: { status: CoinLockStatus.SETTLED, settledAt: new Date() },
     });
-    if (count === 0) throw new ConflictException('이미 정산되었거나 반환된 거래예요.');
+    if (count === 0) {
+      throw lock.status === CoinLockStatus.RELEASED
+        ? new PaymentException('ALREADY_REFUNDED', '이미 반환된 거래예요.')
+        : new PaymentException('ALREADY_SETTLED', '이미 정산된 거래예요.');
+    }
 
     const payer = await tx.wallet.updateMany({
       where: { id: lock.walletId, lockedBalance: { gte: lock.amount } },
@@ -183,6 +209,7 @@ export class WalletService {
       description: `재능 이용 완료 · ${p.title}`,
       idempotencyKey: LEDGER_KEY.settleOut(p.bookingId),
       bookingId: p.bookingId,
+      transactionId: p.transactionId,
     });
     await this.writeLedger(tx, payee.id, {
       type: LedgerType.SETTLE_EARN,
@@ -191,6 +218,7 @@ export class WalletService {
       description: `재능 제공 완료 · ${p.title}`,
       idempotencyKey: LEDGER_KEY.settleIn(p.bookingId),
       bookingId: p.bookingId,
+      transactionId: p.transactionId,
     });
     // bookingId UNIQUE → 거래당 정산 1번
     await tx.settlement.create({ data: { bookingId: p.bookingId, requesterId: p.requesterId, providerId: p.providerId, amount: lock.amount } });

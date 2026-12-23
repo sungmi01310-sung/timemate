@@ -318,7 +318,7 @@ function ApplyForm({ talent }: { talent: TalentDetailResponse }) {
           <div className="flex gap-4 lg:flex-col">
             <TalentImage
               src={talent.imageUrl}
-              category={talent.category}
+              category={talent.category} seed={talent.id}
               className="aspect-[4/3] w-28 shrink-0 rounded-md bg-pastel! lg:w-full"
               iconClassName="size-8 lg:size-12"
             />

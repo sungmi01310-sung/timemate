@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, type ComponentProps, type ReactNode } from "react";
+import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { AlertCircle, ChevronRight, Star } from "lucide-react";
 import { cx } from "@/lib/format";
 import { assetUrl } from "@/lib/api/client";
@@ -180,10 +180,50 @@ export function Rating({ value, count, size = 14 }: { value: number; count?: num
 }
 
 /* ── EmptyState / ErrorState ───────────────────────────── */
-export function EmptyState({ icon, title, description, action, className }: { icon?: ReactNode; title: string; description?: string; action?: ReactNode; className?: string }) {
+/** 넓은 빈 화면용 3D 일러스트 (public/images/timemate/empty·system, 블루 보정본) */
+export type EmptyIllustration = "chat" | "calendar" | "notifications" | "search" | "wallet" | "bookmark" | "success" | "retry";
+const illustrationSrc = (name: EmptyIllustration) =>
+  `/images/timemate/${name === "success" || name === "retry" ? "system" : "empty"}/${name}.webp`;
+
+/**
+ * 빈 상태. illustration 은 충분히 넓은 빈 화면에만 쓴다 (작은 목록·드롭다운은 아이콘만).
+ * 일러스트는 장식(alt="")이고, 불러오지 못하면 기존 아이콘으로 돌아간다. 제목·설명·버튼은 그대로 텍스트로 둔다.
+ */
+export function EmptyState({
+  icon,
+  illustration,
+  title,
+  description,
+  action,
+  className,
+}: {
+  icon?: ReactNode;
+  illustration?: EmptyIllustration;
+  title: string;
+  description?: string;
+  action?: ReactNode;
+  className?: string;
+}) {
+  const [illustrationFailed, setIllustrationFailed] = useState(false);
+  const showIllustration = illustration && !illustrationFailed;
   return (
     <div className={cx("flex flex-col items-center gap-2 px-6 py-12 text-center text-fg-muted", className)}>
-      {icon && <div className="mb-2 flex size-14 items-center justify-center rounded-full bg-gray-100 text-gray-500">{icon}</div>}
+      {showIllustration ? (
+        // 흰 배경 이미지 → multiply 로 회색 면 위에서도 배경이 보이지 않게
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={illustrationSrc(illustration)}
+          alt=""
+          aria-hidden
+          loading="lazy"
+          width={128}
+          height={128}
+          onError={() => setIllustrationFailed(true)}
+          className="mb-1 size-24 object-contain mix-blend-multiply md:size-28"
+        />
+      ) : (
+        icon && <div className="mb-2 flex size-14 items-center justify-center rounded-full bg-gray-100 text-gray-500">{icon}</div>
+      )}
       <p className="text-h4 text-fg">{title}</p>
       {description && <p>{description}</p>}
       {action && <div className="mt-3">{action}</div>}

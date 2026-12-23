@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { AuthProvider, MemberCategoryKind, type MeetingType, type Prisma, type TalentCategory } from '@prisma/client';
+import {
+  AuthProvider,
+  MemberCategoryKind,
+  type MeetingType,
+  type Prisma,
+  type TalentCategory,
+} from '@prisma/client';
 import { PrismaService } from '../../service/prisma/prisma.service.js';
 
 /** 회원 조회 시 함께 가져올 관계 (비밀번호가 담긴 socials 는 필요한 곳에서만 별도 조회) */
@@ -8,7 +14,9 @@ export const MEMBER_PROFILE_INCLUDE = {
   skills: { select: { name: true }, orderBy: { id: 'asc' } },
 } satisfies Prisma.MemberInclude;
 
-export type MemberWithProfile = Prisma.MemberGetPayload<{ include: typeof MEMBER_PROFILE_INCLUDE }>;
+export type MemberWithProfile = Prisma.MemberGetPayload<{
+  include: typeof MEMBER_PROFILE_INCLUDE;
+}>;
 
 export interface CreateLocalMemberInput {
   memberEmail: string;
@@ -16,6 +24,17 @@ export interface CreateLocalMemberInput {
   memberNickname: string;
   memberIntroduction?: string;
   hashedPassword: string;
+  termsVersion: string;
+  marketingAgreed: boolean;
+}
+
+/** 소셜 가입 입력 (STEP 13) — 비밀번호 없음, 이메일은 공급자가 인증한 경우에만 */
+export interface CreateSocialMemberInput {
+  provider: AuthProvider;
+  providerId: string;
+  memberEmail: string | null;
+  memberName: string;
+  memberNickname: string;
   termsVersion: string;
   marketingAgreed: boolean;
 }
@@ -35,14 +54,20 @@ export class MemberRepository {
 
   async existsByNickname(memberNickname: string, excludeId?: number) {
     const count = await this.prisma.member.count({
-      where: { memberNickname, ...(excludeId ? { NOT: { id: excludeId } } : {}) },
+      where: {
+        memberNickname,
+        ...(excludeId ? { NOT: { id: excludeId } } : {}),
+      },
     });
     return count > 0;
   }
 
   /** 회원 + LOCAL 로그인 계정을 한 트랜잭션으로 생성 (nested create) */
   /** db: 트랜잭션 안에서 호출할 때 tx 를 넘긴다 (가입 + 지갑 + 초기 지급을 한 번에 커밋) */
-  async createLocalMember(input: CreateLocalMemberInput, db: Prisma.TransactionClient = this.prisma) {
+  async createLocalMember(
+    input: CreateLocalMemberInput,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
     const now = new Date();
     return db.member.create({
       data: {
@@ -56,10 +81,72 @@ export class MemberRepository {
         marketingAgreed: input.marketingAgreed,
         marketingAgreedAt: input.marketingAgreed ? now : null,
         socials: {
-          create: { memberProvider: AuthProvider.LOCAL, memberPassword: input.hashedPassword },
+          create: {
+            memberProvider: AuthProvider.LOCAL,
+            memberPassword: input.hashedPassword,
+          },
         },
       },
       include: MEMBER_PROFILE_INCLUDE,
+    });
+  }
+
+  /** 소셜 회원 + 소셜 로그인 계정 생성 (STEP 13) — (provider, providerId) UNIQUE 가 중복 가입을 막는다 */
+  async createSocialMember(
+    input: CreateSocialMemberInput,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
+    const now = new Date();
+    return db.member.create({
+      data: {
+        memberEmail: input.memberEmail,
+        memberName: input.memberName,
+        memberNickname: input.memberNickname,
+        termsVersion: input.termsVersion,
+        termsAgreedAt: now,
+        privacyAgreedAt: now,
+        marketingAgreed: input.marketingAgreed,
+        marketingAgreedAt: input.marketingAgreed ? now : null,
+        socials: {
+          create: {
+            memberProvider: input.provider,
+            memberProviderId: input.providerId,
+          },
+        },
+      },
+      include: MEMBER_PROFILE_INCLUDE,
+    });
+  }
+
+  /** 소셜 계정으로 회원 찾기 (STEP 13) */
+  findBySocial(provider: AuthProvider, providerId: string) {
+    return this.prisma.authAccount.findUnique({
+      where: {
+        memberProvider_memberProviderId: {
+          memberProvider: provider,
+          memberProviderId: providerId,
+        },
+      },
+      select: {
+        memberId: true,
+        member: {
+          select: {
+            id: true,
+            memberEmail: true,
+            memberRole: true,
+            memberStatus: true,
+          },
+        },
+      },
+    });
+  }
+
+  /** 회원의 로그인 수단 목록 — 비밀번호 해시는 꺼내지 않는다 (STEP 13) */
+  listAuthAccounts(memberId: number) {
+    return this.prisma.authAccount.findMany({
+      where: { memberId },
+      select: { memberProvider: true, linkedAt: true },
+      orderBy: { linkedAt: 'asc' },
     });
   }
 
@@ -72,39 +159,70 @@ export class MemberRepository {
         memberEmail: true,
         memberRole: true,
         memberStatus: true,
-        socials: { where: { memberProvider: AuthProvider.LOCAL }, select: { memberPassword: true } },
+        socials: {
+          where: { memberProvider: AuthProvider.LOCAL },
+          select: { memberPassword: true },
+        },
       },
     });
   }
 
   async findIdAndStatusByEmail(memberEmail: string) {
-    return this.prisma.member.findUnique({ where: { memberEmail }, select: { id: true, memberStatus: true } });
+    return this.prisma.member.findUnique({
+      where: { memberEmail },
+      select: { id: true, memberStatus: true },
+    });
   }
 
   /** 이메일 가입(LOCAL) 비밀번호 해시 — 소셜 전용 회원이면 null */
   async findLocalPasswordById(memberId: number) {
     const a = await this.prisma.authAccount.findUnique({
-      where: { memberId_memberProvider: { memberId, memberProvider: AuthProvider.LOCAL } },
+      where: {
+        memberId_memberProvider: {
+          memberId,
+          memberProvider: AuthProvider.LOCAL,
+        },
+      },
       select: { memberPassword: true },
     });
     return a?.memberPassword ?? null;
   }
 
   async findStatusById(id: number) {
-    return this.prisma.member.findUnique({ where: { id }, select: { id: true, memberEmail: true, memberRole: true, memberStatus: true } });
+    return this.prisma.member.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        memberEmail: true,
+        memberRole: true,
+        memberStatus: true,
+      },
+    });
   }
 
   async findProfileById(id: number) {
-    return this.prisma.member.findUnique({ where: { id }, include: MEMBER_PROFILE_INCLUDE });
+    return this.prisma.member.findUnique({
+      where: { id },
+      include: MEMBER_PROFILE_INCLUDE,
+    });
   }
 
   async updateProfile(id: number, data: Prisma.MemberUpdateInput) {
-    return this.prisma.member.update({ where: { id }, data, include: MEMBER_PROFILE_INCLUDE });
+    return this.prisma.member.update({
+      where: { id },
+      data,
+      include: MEMBER_PROFILE_INCLUDE,
+    });
   }
 
   async updateLocalPassword(memberId: number, hashedPassword: string) {
     return this.prisma.authAccount.update({
-      where: { memberId_memberProvider: { memberId, memberProvider: AuthProvider.LOCAL } },
+      where: {
+        memberId_memberProvider: {
+          memberId,
+          memberProvider: AuthProvider.LOCAL,
+        },
+      },
       data: { memberPassword: hashedPassword },
     });
   }
@@ -127,13 +245,28 @@ export class MemberRepository {
     return this.prisma.$transaction(async (tx) => {
       await tx.memberCategory.deleteMany({ where: { memberId } });
       const rows = [
-        ...data.interests.map((category) => ({ memberId, category, kind: MemberCategoryKind.INTEREST })),
-        ...data.offerCategories.map((category) => ({ memberId, category, kind: MemberCategoryKind.OFFER })),
-        ...data.learnCategories.map((category) => ({ memberId, category, kind: MemberCategoryKind.LEARN })),
+        ...data.interests.map((category) => ({
+          memberId,
+          category,
+          kind: MemberCategoryKind.INTEREST,
+        })),
+        ...data.offerCategories.map((category) => ({
+          memberId,
+          category,
+          kind: MemberCategoryKind.OFFER,
+        })),
+        ...data.learnCategories.map((category) => ({
+          memberId,
+          category,
+          kind: MemberCategoryKind.LEARN,
+        })),
       ];
       if (rows.length) await tx.memberCategory.createMany({ data: rows });
       await tx.memberSkill.deleteMany({ where: { memberId } });
-      if (data.skills.length) await tx.memberSkill.createMany({ data: data.skills.map((name) => ({ memberId, name })) });
+      if (data.skills.length)
+        await tx.memberSkill.createMany({
+          data: data.skills.map((name) => ({ memberId, name })),
+        });
       return tx.member.update({
         where: { id: memberId },
         data: {
@@ -154,30 +287,51 @@ export class MemberRepository {
    */
   async replaceOnboarding(
     memberId: number,
-    data: { interests?: TalentCategory[]; offerCategories?: TalentCategory[]; skills?: string[]; offerIntroduction?: string },
+    data: {
+      interests?: TalentCategory[];
+      offerCategories?: TalentCategory[];
+      skills?: string[];
+      offerIntroduction?: string;
+    },
   ) {
     return this.prisma.$transaction(async (tx) => {
       if (data.interests) {
-        await tx.memberCategory.deleteMany({ where: { memberId, kind: MemberCategoryKind.INTEREST } });
+        await tx.memberCategory.deleteMany({
+          where: { memberId, kind: MemberCategoryKind.INTEREST },
+        });
         await tx.memberCategory.createMany({
-          data: data.interests.map((category) => ({ memberId, category, kind: MemberCategoryKind.INTEREST })),
+          data: data.interests.map((category) => ({
+            memberId,
+            category,
+            kind: MemberCategoryKind.INTEREST,
+          })),
         });
       }
       if (data.offerCategories) {
-        await tx.memberCategory.deleteMany({ where: { memberId, kind: MemberCategoryKind.OFFER } });
+        await tx.memberCategory.deleteMany({
+          where: { memberId, kind: MemberCategoryKind.OFFER },
+        });
         await tx.memberCategory.createMany({
-          data: data.offerCategories.map((category) => ({ memberId, category, kind: MemberCategoryKind.OFFER })),
+          data: data.offerCategories.map((category) => ({
+            memberId,
+            category,
+            kind: MemberCategoryKind.OFFER,
+          })),
         });
       }
       if (data.skills) {
         await tx.memberSkill.deleteMany({ where: { memberId } });
-        await tx.memberSkill.createMany({ data: data.skills.map((name) => ({ memberId, name })) });
+        await tx.memberSkill.createMany({
+          data: data.skills.map((name) => ({ memberId, name })),
+        });
       }
       return tx.member.update({
         where: { id: memberId },
         data: {
           onboardingCompleted: true,
-          ...(data.offerIntroduction !== undefined ? { offerIntroduction: data.offerIntroduction || null } : {}),
+          ...(data.offerIntroduction !== undefined
+            ? { offerIntroduction: data.offerIntroduction || null }
+            : {}),
         },
         include: MEMBER_PROFILE_INCLUDE,
       });

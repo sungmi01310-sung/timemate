@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { Socket } from "socket.io-client";
 import { getSocket } from "@/lib/socket";
+import { createPaymentEventFilter, type PaymentEventMeta } from "@/lib/realtime/payment-events";
 
 /**
  * 마이페이지 실시간 갱신 — 채팅·커뮤니티와 같은 Socket.IO 연결(싱글톤)을 그대로 쓴다. 새 이벤트를 만들지 않는다.
@@ -16,6 +17,7 @@ import { getSocket } from "@/lib/socket";
  *
  * 여러 이벤트가 한꺼번에 와도(예: 확정 = trade + wallet) 0.4초 안의 신호는 한 번만 조회한다.
  * 재연결하면 끊긴 동안 놓친 변경을 맞추기 위해 한 번 다시 조회한다.
+ * 거래·지갑 이벤트는 중복(eventId)·오래된 version 을 걸러낸다 (STEP 15, 서버는 최소 1회 전달).
  */
 const EVENTS = ["trade:updated", "wallet:updated", "group:updated", "challenge:updated"] as const;
 export type MyRealtimeEvent = (typeof EVENTS)[number];
@@ -35,8 +37,16 @@ export function useMyRealtime(onChange: () => void, events: readonly MyRealtimeE
       clearTimeout(timer);
       timer = setTimeout(() => ref.current(), 400);
     };
+    const fresh = createPaymentEventFilter();
     const names = key.split(",");
-    for (const n of names) s.on(n, fire);
+    const handlers = names.map((n) => {
+      const h = (e?: PaymentEventMeta) => {
+        if ((n === "trade:updated" || n === "wallet:updated") && !fresh(n, e)) return;
+        fire();
+      };
+      s.on(n, h);
+      return [n, h] as const;
+    });
     let first = !s.connected;
     const onConnect = () => {
       if (!first) fire();
@@ -45,7 +55,7 @@ export function useMyRealtime(onChange: () => void, events: readonly MyRealtimeE
     s.on("connect", onConnect);
     return () => {
       clearTimeout(timer);
-      for (const n of names) s.off(n, fire);
+      for (const [n, h] of handlers) s.off(n, h);
       s.off("connect", onConnect);
     };
   }, [key]);

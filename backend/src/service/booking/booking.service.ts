@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { BookingStatus, MeetingType, MemberStatus, TalentStatus, type Prisma } from '@prisma/client';
 import { BookingRepository, type BookingWithDetail, type BookingWithRelations } from '../../repository/booking/booking.repository.js';
-import { TradeEvents } from './trade.events.js';
+import { OutboxService } from '../payment/outbox.service.js';
 import { TalentRepository } from '../../repository/talent/talent.repository.js';
 import { TalentImageStorage } from '../talent/talent-image.storage.js';
 import type { BookingListQuery, CreateBookingDTO } from '../../domain/dto/booking.dto.js';
@@ -41,7 +41,7 @@ export class BookingService {
     private readonly bookingRepository: BookingRepository,
     private readonly talentRepository: TalentRepository,
     private readonly imageStorage: TalentImageStorage,
-    private readonly events: TradeEvents,
+    private readonly outbox: OutboxService,
   ) {}
 
   // ───────────────────────── 권한 규칙 ─────────────────────────
@@ -214,10 +214,19 @@ export class BookingService {
         meetingType,
         location: meetingType === MeetingType.ONLINE ? null : talent.location,
       };
-      return this.bookingRepository.create(tx, data, requesterId);
+      const booking = await this.bookingRepository.create(tx, data, requesterId);
+      // 같은 트랜잭션에 이벤트 기록 → 커밋 후 Outbox 워커가 발행 (STEP 15)
+      await this.outbox.add(tx, {
+        eventType: 'booking.requested',
+        bookingId: booking.id,
+        version: booking.histories[0].id,
+        memberIds: [requesterId, providerId],
+        actorId: requesterId,
+        status: BookingStatus.PENDING,
+      });
+      return booking;
     });
-    // 커밋 이후에만 발행 (채팅방 생성·시스템 메시지 알림)
-    this.events.emit('booking.requested', { bookingId: created.id, memberIds: [requesterId, providerId], actorId: requesterId });
+    this.outbox.kick();
     return this.toDetail(created, requesterId);
   }
 
@@ -256,14 +265,20 @@ export class BookingService {
       memberId,
       trimmed,
       action === 'reject' ? { rejectReason: trimmed } : {},
+      (tx, historyId) =>
+        this.outbox
+          .add(tx, {
+            eventType: action === 'accept' ? 'booking.accepted' : 'booking.rejected',
+            bookingId: id,
+            version: historyId,
+            memberIds: [booking.requesterId, booking.providerId],
+            actorId: memberId,
+            status: to,
+          })
+          .then(() => undefined),
     );
     if (!changed) throw new ConflictException(RACE_MESSAGE);
-
-    this.events.emit(action === 'accept' ? 'booking.accepted' : 'booking.rejected', {
-      bookingId: id,
-      memberIds: [booking.requesterId, booking.providerId],
-      actorId: memberId,
-    });
+    this.outbox.kick();
     return this.detail(id, memberId);
   }
 

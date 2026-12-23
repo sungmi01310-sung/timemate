@@ -69,7 +69,7 @@ export function TradeSummary({ booking: b, onChanged }: { booking: BookingDetail
   return (
     <Card className="flex flex-col gap-4">
       <div className="flex flex-col gap-4 sm:flex-row">
-        <TalentImage src={b.talent.imageUrl ?? undefined} category={b.talent.category} className="bg-pastel! aspect-[16/10] w-full shrink-0 rounded-md sm:w-40" />
+        <TalentImage src={b.talent.imageUrl ?? undefined} category={b.talent.category} seed={b.talent.id} className="bg-pastel! aspect-[16/10] w-full shrink-0 rounded-md sm:w-40" />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={meta.tone}>{meta.label}</Badge>

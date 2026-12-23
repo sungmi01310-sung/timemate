@@ -10,6 +10,7 @@ import { validateEmail, validateNickname, validatePassword, validatePasswordConf
 import { cx } from "@/lib/format";
 import { useAuthStore } from "@/store/authStore";
 import { AuthHeading, CheckboxRow, FormAlert, PasswordChecklist, useRedirectIfAuthenticated } from "./AuthUI";
+import { SocialButtons } from "./SocialButtons";
 
 const STEPS = ["이메일·비밀번호", "프로필", "약관 동의", "가입 완료"];
 
@@ -245,6 +246,8 @@ export function SignupFlow() {
         </form>
       )}
 
+      {step === 0 && <SocialButtons title="간편 가입" />}
+
       {step === 1 && (
         <form noValidate onSubmit={goProfileNext} className="flex flex-col gap-5">
           {back}
@@ -348,7 +351,18 @@ const TERMS: { key: "agreeTerms" | "agreePrivacy" | "agreeMarketing"; label: str
   },
 ];
 
-function TermsAgreement({ value, onChange }: { value: FormState; onChange: (patch: Partial<FormState>) => void }) {
+type Agreements = Pick<FormState, "agreeTerms" | "agreePrivacy" | "agreeMarketing">;
+
+/** 약관 동의 — 이메일 가입과 소셜 가입(STEP 13)이 함께 쓴다. 소셜 가입은 수집 항목 문구만 바꾼다 */
+export function TermsAgreement({
+  value,
+  onChange,
+  privacyBody,
+}: {
+  value: Agreements;
+  onChange: (patch: Partial<Agreements>) => void;
+  privacyBody?: ReactNode;
+}) {
   const [open, setOpen] = useState<string | null>(null);
   const all = value.agreeTerms && value.agreePrivacy && value.agreeMarketing;
 
@@ -387,7 +401,7 @@ function TermsAgreement({ value, onChange }: { value: FormState; onChange: (patc
                 <Badge tone="warning" className="mb-2">
                   임시 문구 · 운영용 약관 확정 전
                 </Badge>
-                <p>{t.body}</p>
+                <p>{t.key === "agreePrivacy" && privacyBody ? privacyBody : t.body}</p>
               </div>
             )}
           </li>

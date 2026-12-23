@@ -8,6 +8,7 @@ import { Avatar, Button, ErrorState, Skeleton, Spinner } from "@/components/comm
 import { cx } from "@/lib/format";
 import { BOOKING_STATUS_META, displayStatus } from "@/lib/booking/policy";
 import { useNow } from "@/lib/useNow";
+import { RelativeTime } from "@/components/common/RelativeTime";
 import { useAuthStore } from "@/store/authStore";
 import { closeRoom, openRoom, useChatStore, type ConnectionState } from "@/store/chatStore";
 import { ChatInput } from "./ChatInput";
@@ -38,6 +39,8 @@ function Room({ roomId, memberId }: { roomId: number; memberId: number }) {
   const counterpartRead = useChatStore((s) => s.counterpartRead[roomId] ?? null);
   const typingId = useChatStore((s) => s.typing[roomId] ?? null);
   const online = useChatStore((s) => (detail ? (s.presence[detail.counterpart.id] ?? detail.counterpartOnline) : false));
+  const lastSeen = useChatStore((s) => (detail ? (s.lastSeen[detail.counterpart.id] ?? detail.counterpartLastSeenAt ?? null) : null));
+  const connectionError = useChatStore((s) => s.connectionError);
   const now = useNow();
   const [tradeOpen, setTradeOpen] = useState(false);
 
@@ -65,6 +68,11 @@ function Room({ roomId, memberId }: { roomId: number; memberId: number }) {
                   <span className={cx("inline-flex shrink-0 items-center gap-1 text-caption", online ? "font-semibold text-success" : "text-fg-muted")}>
                     <span className={cx("size-1.5 rounded-full", online ? "bg-success" : "bg-gray-300")} aria-hidden />
                     {online ? "접속 중" : "오프라인"}
+                    {!online && lastSeen && (
+                      <span className="max-sm:hidden">
+                        · <RelativeTime iso={lastSeen} /> 접속
+                      </span>
+                    )}
                   </span>
                 </span>
                 <span className="flex min-w-0 items-center gap-1.5 text-caption text-fg-muted">
@@ -80,7 +88,7 @@ function Room({ roomId, memberId }: { roomId: number; memberId: number }) {
               <Skeleton className="h-4 w-32" />
             </div>
           )}
-          <ConnectionStatus state={connection} />
+          <ConnectionStatus state={connection} reason={connectionError} />
           {detail && (
             <Button variant="outline" size="sm" leftIcon={<ReceiptText size={16} />} onClick={() => setTradeOpen(true)} className="xl:hidden">
               거래 정보
@@ -135,7 +143,7 @@ function Room({ roomId, memberId }: { roomId: number; memberId: number }) {
  * connected: 실시간 연결됨 / connecting: 연결하는 중 / reconnecting: 다시 연결하는 중 / idle: 연결 끊김
  * (서버가 별도 오류 상태를 주지 않아 Error 는 "연결 끊김"으로 함께 표시한다)
  */
-function ConnectionStatus({ state }: { state: ConnectionState }) {
+function ConnectionStatus({ state, reason }: { state: ConnectionState; reason: string | null }) {
   if (state === "connected") {
     return (
       <span role="status" className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-point-soft px-2.5 py-1 text-caption font-semibold text-point-strong max-sm:hidden">
@@ -147,16 +155,26 @@ function ConnectionStatus({ state }: { state: ConnectionState }) {
       </span>
     );
   }
-  const label = state === "reconnecting" ? "다시 연결하는 중" : state === "connecting" ? "연결하는 중" : "연결 끊김";
+  const LABEL: Record<Exclude<ConnectionState, "connected">, string> = {
+    idle: "연결 끊김",
+    connecting: "연결하는 중",
+    reconnecting: "다시 연결하는 중",
+    disconnected: "인터넷 연결 없음",
+    auth_failed: "인증 실패",
+    error: "연결 오류",
+  };
+  const label = LABEL[state];
+  const waiting = state === "connecting" || state === "reconnecting";
   return (
     <span
       role="status"
+      title={reason ?? undefined}
       className={cx(
         "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-caption font-semibold",
-        state === "idle" ? "bg-error-soft text-error" : "bg-warning-soft text-warning",
+        waiting ? "bg-warning-soft text-warning" : "bg-error-soft text-error",
       )}
     >
-      {state === "idle" ? <WifiOff size={13} aria-hidden /> : <Spinner size={12} />}
+      {waiting ? <Spinner size={12} /> : <WifiOff size={13} aria-hidden />}
       <span className="max-sm:sr-only">{label}</span>
     </span>
   );

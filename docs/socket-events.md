@@ -1,5 +1,8 @@
 # TIMEMATE 실시간 채팅 — Socket.IO 이벤트 명세 (STEP 7)
 
+> **STEP 14 갱신**: 다중 서버(Redis adapter)·오류 코드 추가(`MESSAGE_TOO_LONG`·`MESSAGE_CONFLICT`·`DATABASE_ERROR`, ACK `retryable`)·접속 상태 Redis 이전·연결 상태 7종.
+> 최신 요약은 [SOCKET_EVENT_SPEC.md](SOCKET_EVENT_SPEC.md), 구조는 [SOCKET_ARCHITECTURE.md](SOCKET_ARCHITECTURE.md). 이 문서는 이벤트별 상세로 유지한다.
+
 예약 1건 = 채팅방 1개. 거래 당사자(신청자·제공자) 두 사람만 참여한다.
 초기 조회·이전 메시지·재연결 복구는 REST(`/api/chat/*`), 실시간 전송은 Socket.IO 로 한다.
 
@@ -37,7 +40,7 @@
 ack 를 받는 이벤트는 항상 아래 형태로 응답한다. 예외를 그대로 던지지 않는다.
 
 ```ts
-type ChatAck<T> = { ok: true; data: T } | { ok: false; code: ChatErrorCode; message: string };
+type ChatAck<T> = { ok: true; data: T } | { ok: false; code: ChatErrorCode; message: string; retryable: boolean }; // retryable: STEP 14
 ```
 
 | code | 의미 | 클라이언트 처리 |
@@ -45,8 +48,11 @@ type ChatAck<T> = { ok: true; data: T } | { ok: false; code: ChatErrorCode; mess
 | `UNAUTHENTICATED` | 쿠키 없음·위조·로그아웃된 토큰·정지 회원 | 로그인 상태 다시 확인 |
 | `AUTH_EXPIRED` | Access Token 만료 | refresh 1회 → 재연결 |
 | `NOT_FOUND` | 방이 없거나 참여자가 아님 (구분하지 않음) | "채팅방을 찾을 수 없어요" |
-| `VALIDATION` | 입력값 오류 (빈 메시지, 1000자 초과, 형식) | 메시지 표시 |
-| `RATE_LIMITED` | 10초에 10건 초과 | 전송 실패 + 재전송 버튼 |
+| `VALIDATION` | 입력값 오류 (빈 메시지, 형식) | 메시지 표시 |
+| `MESSAGE_TOO_LONG` | 1000자 초과 (STEP 14) | 재전송 버튼 없음 |
+| `MESSAGE_CONFLICT` | 같은 clientMessageId 로 다른 내용·방 (STEP 14) | 재전송 버튼 없음 |
+| `DATABASE_ERROR` | DB 저장 실패 — 저장 안 됨 (STEP 14) | 전송 실패 + 재전송 버튼 |
+| `RATE_LIMITED` | 10초에 10건 초과 / 연결당 10초 60이벤트 / 동시 연결 10개 초과(STEP 14) | 전송 실패 + 재전송 버튼 |
 | `ROOM_CLOSED` | 거절·취소된 거래 (읽기 전용) | 입력창 비활성 |
 | `INTERNAL` | 서버 오류 (DB 저장 실패 등) | 전송 실패 + 재전송 버튼 |
 
@@ -75,10 +81,12 @@ type ChatAck<T> = { ok: true; data: T } | { ok: false; code: ChatErrorCode; mess
 | `chat:updated` | `user:{memberId}` | `{ room: ChatRoomSummary, unreadTotal }` | 새 메시지·읽음·거래 변경 → 목록 행·헤더 배지 갱신 |
 | `message:read` | `chat:{roomId}` | `{ roomId, memberId, lastReadMessageId }` | 읽음 위치가 앞으로 이동했을 때 |
 | `typing:updated` | `chat:{roomId}` (본인 제외) | `{ roomId, memberId, typing }` | 입력 시작·중지. 받은 쪽은 5초 뒤 자동 해제 |
-| `presence:updated` | 함께 방이 있는 상대의 `user:{id}` | `{ memberId, online }` | 첫 소켓 연결(0→1) / 마지막 소켓 종료(1→0) — 탭 여러 개 고려 |
-| `trade:updated` | 거래 당사자 `user:{id}` | `{ bookingId, roomId, event }` | 예약·거래 상태 변경 **커밋 후** → 거래 패널이 `GET /api/bookings/:id` 로 다시 조회 |
-| `wallet:updated` | 해당 회원 `user:{id}` | `{ reason }` | 코인 잠금·반환·정산 커밋 후 → `GET /api/wallet/me` 다시 조회 |
+| `presence:updated` | 함께 방이 있는 상대의 `user:{id}` | `{ memberId, online, lastSeenAt? }` | 첫 소켓 연결(0→1) / 마지막 소켓 종료(1→0) — 탭 여러 개 고려 |
+| `trade:updated` | 거래 당사자 `user:{id}` | `{ bookingId, roomId, event, eventId, version, status, occurredAt }` | 예약·거래 상태 변경 **커밋 후** → 거래 패널이 `GET /api/bookings/:id` 로 다시 조회 |
+| `wallet:updated` | 해당 회원 `user:{id}` | `{ reason, bookingId, eventId, version, status, occurredAt }` | 코인 잠금·반환·정산 커밋 후 → `GET /api/wallet/me` 다시 조회 |
 | `chat:error` | 해당 소켓 | `{ code, message }` | 토큰 만료·로그아웃으로 끊기 직전 |
+
+> STEP 15: 거래·지갑 이벤트는 Transactional Outbox 워커가 커밋 후 발행한다(최소 1회 전달). `eventId` 로 중복을, `version`(상태 이력 id, 예약별 증가)으로 순서 역전을 걸러낸다 — 프론트 `lib/realtime/payment-events.ts`. 자세한 내용은 `PAYMENT_ARCHITECTURE.md`.
 
 `trade:updated.event`: `booking.requested` · `booking.accepted` · `booking.rejected` · `trade.confirmed` · `trade.completionRequested` · `trade.completed` · `trade.cancelled` · `trade.disputed`
 
@@ -169,11 +177,11 @@ server {
 }
 ```
 
-### 서버를 여러 대로 늘릴 때 (현재는 1대)
+### 서버 여러 대 (STEP 14 구현)
 
-- `@socket.io/redis-adapter` 로 room emit 을 서버 간에 공유해야 한다 (지금은 설치하지 않음).
-- 접속 상태(`PresenceRegistry`)는 메모리 → Redis 카운터로 바꿔야 한다.
-- 로드밸런서에서 sticky session(polling 사용 시) 또는 `transports: ["websocket"]` 고정.
+- `@socket.io/redis-adapter` 로 room emit 을 서버 간에 공유한다 (`SOCKET_REDIS_ADAPTER`, `SOCKET_ADAPTER_KEY`).
+- 접속 상태는 `PresenceService`(Redis ZSET + TTL, 장애 시 메모리 대체)로 옮겼다. `PresenceRegistry`(메모리)는 삭제.
+- 로드밸런서: polling 을 쓰면 sticky session 필요, 또는 `transports: ["websocket"]` 고정 — [SOCKET_ARCHITECTURE.md](SOCKET_ARCHITECTURE.md) §5. 실제 구성은 미검증.
 
 ## 9. 보안 점검 목록
 

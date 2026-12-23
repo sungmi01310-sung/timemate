@@ -1,6 +1,14 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { PUBLIC_TALENT_WHERE, TALENT_SUMMARY_INCLUDE } from '../../repository/talent/talent.repository.js';
+import {
+  PUBLIC_TALENT_WHERE,
+  TALENT_SUMMARY_INCLUDE,
+} from '../../repository/talent/talent.repository.js';
 import { TalentService } from './talent.service.js';
 import { toKstIso } from '../../common/util/kst-time.util.js';
 import { POST_PAGE_SIZE } from '../../config/community.constants.js';
@@ -21,19 +29,30 @@ export class TalentBookmarkService {
   ) {}
 
   async add(memberId: number, talentId: number) {
-    const talent = await this.prisma.talent.findFirst({ where: { id: talentId, ...PUBLIC_TALENT_WHERE }, select: { providerId: true } });
-    if (!talent) throw new NotFoundException('재능을 찾을 수 없어요.');
-    if (talent.providerId === memberId) throw new BadRequestException('내 재능은 저장할 수 없어요.');
-    await this.prisma.talentBookmark.upsert({
-      where: { memberId_talentId: { memberId, talentId } },
-      create: { memberId, talentId },
-      update: {},
+    const talent = await this.prisma.talent.findFirst({
+      where: { id: talentId, ...PUBLIC_TALENT_WHERE },
+      select: { providerId: true },
     });
+    if (!talent) throw new NotFoundException('재능을 찾을 수 없어요.');
+    if (talent.providerId === memberId)
+      throw new BadRequestException('내 재능은 저장할 수 없어요.');
+    // 동시에 여러 번 눌러도(더블 클릭) 500 이 아니라 '저장됨'으로 끝나도록 — UNIQUE 위반(P2002)은 이미 저장된 것
+    // (upsert 는 MySQL 에서 원자적이지 않아 동시 요청 시 P2002 가 그대로 올라왔다)
+    try {
+      await this.prisma.talentBookmark.create({ data: { memberId, talentId } });
+    } catch (e) {
+      if (!(
+        e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002'
+      ))
+        throw e;
+    }
     return { talentId, bookmarked: true };
   }
 
   async remove(memberId: number, talentId: number) {
-    await this.prisma.talentBookmark.deleteMany({ where: { memberId, talentId } });
+    await this.prisma.talentBookmark.deleteMany({
+      where: { memberId, talentId },
+    });
     return { talentId, bookmarked: false };
   }
 
@@ -48,7 +67,10 @@ export class TalentBookmarkService {
     return { ids: rows.map((r) => r.talentId) };
   }
 
-  async list(memberId: number, query: MyActivityQuery): Promise<SavedTalentPageResponse> {
+  async list(
+    memberId: number,
+    query: MyActivityQuery,
+  ): Promise<SavedTalentPageResponse> {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? POST_PAGE_SIZE;
     const where = { memberId, talent: PUBLIC_TALENT_WHERE };
@@ -63,7 +85,11 @@ export class TalentBookmarkService {
       this.prisma.talentBookmark.count({ where }),
     ]);
     return {
-      items: rows.map((r) => Object.assign(this.talentService.toSummary(r.talent, memberId), { savedAt: toKstIso(r.createdAt) })),
+      items: rows.map((r) =>
+        Object.assign(this.talentService.toSummary(r.talent, memberId), {
+          savedAt: toKstIso(r.createdAt),
+        }),
+      ),
       total,
       page,
       pageSize,

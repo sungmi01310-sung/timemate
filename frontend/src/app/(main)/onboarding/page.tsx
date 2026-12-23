@@ -15,11 +15,11 @@ export const metadata: Metadata = {
   description: "당신의 시간이, 누군가의 가능성이 됩니다. 돈이 아닌 시간으로 재능을 나누는 플랫폼, TIMEMATE.",
 };
 
-/** public/images/about 에 실제 사진 파일이 있는 것만 경로를 넘긴다 (빌드할 때 확인 → 없는 파일은 요청하지 않음) */
+/** public/images 에 실제 사진 파일이 있는 것만 경로를 넘긴다 (빌드할 때 확인 → 없는 파일은 요청하지 않음) */
 function resolvePhotos(): AboutPhotoSrc {
-  const dir = join(process.cwd(), "public", "images", "about");
+  const dir = join(process.cwd(), "public", "images");
   return Object.fromEntries(
-    (Object.keys(ABOUT_PHOTOS) as AboutPhotoKey[]).map((k) => [k, existsSync(join(dir, ABOUT_PHOTOS[k].file)) ? `/images/about/${ABOUT_PHOTOS[k].file}` : null]),
+    (Object.keys(ABOUT_PHOTOS) as AboutPhotoKey[]).map((k) => [k, existsSync(join(dir, ABOUT_PHOTOS[k].file)) ? `/images/${ABOUT_PHOTOS[k].file}` : null]),
   ) as AboutPhotoSrc;
 }
 

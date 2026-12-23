@@ -106,11 +106,14 @@ export class BookingRepository {
     changedById: number,
     reason: string | null,
     extra: Prisma.BookingUncheckedUpdateManyInput = {},
+    /** 같은 트랜잭션에서 추가로 할 일 (STEP 15: Outbox 이벤트 기록) */
+    onChanged?: (tx: Prisma.TransactionClient, historyId: number) => Promise<void>,
   ) {
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.booking.updateMany({ where: { id, status: from }, data: { ...extra, status: to } });
       if (count === 0) return false;
-      await this.addHistory(tx, id, from, to, changedById, reason);
+      const h = await this.addHistory(tx, id, from, to, changedById, reason);
+      await onChanged?.(tx, h.id);
       return true;
     });
   }

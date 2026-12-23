@@ -62,7 +62,7 @@ export function TalentCard({ talent, provider, liked, onToggleLike, layout = "ve
       <Link href={`/talents/${talent.id}`} aria-label={`${talent.title} 상세 보기`} className="absolute inset-0 z-1 rounded-[inherit] focus-visible:shadow-none" />
 
       <div className={cx("relative", L.thumb[layout])}>
-        <TalentImage src={talent.imageUrl} category={talent.category} className="bg-pastel! size-full" iconClassName={L.icon[layout]} />
+        <TalentImage src={talent.imageUrl} category={talent.category} seed={talent.id} className="bg-pastel! size-full" iconClassName={L.icon[layout]} />
         <span className={cx("absolute rounded-full bg-point px-2.5 py-1 text-caption font-bold text-white", L.coin[layout])}>{talent.requiredTimeCoin ?? talent.hours} TC</span>
       </div>
 

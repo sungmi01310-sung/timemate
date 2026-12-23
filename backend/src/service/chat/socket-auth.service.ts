@@ -17,7 +17,10 @@ export class SocketAuthError extends Error {
 }
 
 /** Cookie 헤더에서 이름 하나만 꺼낸다 (cookie-parser 와 같은 디코딩) */
-export function readCookie(header: string | undefined, name: string): string | null {
+export function readCookie(
+  header: string | undefined,
+  name: string,
+): string | null {
   if (!header) return null;
   for (const part of header.split(';')) {
     const eq = part.indexOf('=');
@@ -50,7 +53,8 @@ export class SocketAuthService {
 
   async authenticate(cookieHeader: string | undefined) {
     const token = readCookie(cookieHeader, ACCESS_TOKEN_COOKIE);
-    if (!token) throw new SocketAuthError('UNAUTHENTICATED', '로그인이 필요합니다.');
+    if (!token)
+      throw new SocketAuthError('UNAUTHENTICATED', '로그인이 필요합니다.');
 
     let claims;
     try {
@@ -65,14 +69,22 @@ export class SocketAuthService {
     if (await this.redisService.isBlacklisted(claims.jti)) {
       throw new SocketAuthError('UNAUTHENTICATED', '로그아웃된 토큰입니다.');
     }
-    const revokedBefore = await this.redisService.getTokensRevokedBefore(claims.id);
+    const revokedBefore = await this.redisService.getTokensRevokedBefore(
+      claims.id,
+    );
     if (revokedBefore !== null && issuedAtMs(claims) < revokedBefore) {
       // 현재 기기는 새 토큰을 받았으므로 refresh 후 재연결하면 된다 (다른 기기는 refresh 가 실패해 로그아웃)
-      throw new SocketAuthError('AUTH_EXPIRED', '보안을 위해 다시 로그인해 주세요.');
+      throw new SocketAuthError(
+        'AUTH_EXPIRED',
+        '보안을 위해 다시 로그인해 주세요.',
+      );
     }
     const member = await this.memberRepository.findStatusById(claims.id);
     if (!member || member.memberStatus !== MemberStatus.ACTIVE) {
-      throw new SocketAuthError('UNAUTHENTICATED', '사용할 수 없는 계정입니다.');
+      throw new SocketAuthError(
+        'UNAUTHENTICATED',
+        '사용할 수 없는 계정입니다.',
+      );
     }
     return { memberId: member.id, jti: claims.jti, exp: claims.exp };
   }

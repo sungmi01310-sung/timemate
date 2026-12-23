@@ -15,9 +15,8 @@
  * - [MOCK] 인기 검색 키워드, 관심(하트) 초기값만 mock 이다.
  */
 import type { CategoryId, Talent, TalentDetail, TradeMode, User } from "@/types";
-import { mockPopularKeywords } from "@/mocks/data";
 import { toQueryString, type TalentQuery } from "@/lib/talentQuery";
-import { apiFetch, mockDelay, type ApiResponse } from "./client";
+import { apiFetch, type ApiResponse } from "./client";
 
 /* ── 서버 응답 타입 (backend/src/domain/response/talent.response.ts) ── */
 
@@ -309,11 +308,16 @@ export const removeTalentImage = async (id: string) => toDetail(await send<ApiTa
 
 export const getMyTalents = async () => (await get<ApiTalentSummary[]>(`/members/me/talents`)).map(toTalent);
 
-/* ── [MOCK] ─────────────────────────────────────────────────── */
+/* ── 추천 검색어 (정적 문구) ────────────────────────────────────── */
 
-/** 추천 검색어 — 운영자가 고른 고정 목록 (실제 검색 순위가 아니므로 화면에는 "추천 검색어"로 표시). 검색 로그 API 가 생기면 인기 검색어로 교체 */
+/**
+ * 운영자가 고른 고정 목록 — 서버 데이터가 아니다.
+ * 실제 검색 순위가 아니므로 화면에는 "추천 검색어"로 표시한다. 검색 로그 API 가 생기면 인기 검색어로 교체.
+ */
+const SUGGESTED_KEYWORDS = ["React", "영상 편집", "영어 회화", "피그마", "요가", "파이썬"];
+
 export async function getPopularKeywords() {
-  return mockDelay(mockPopularKeywords, 150);
+  return [...SUGGESTED_KEYWORDS];
 }
 
 

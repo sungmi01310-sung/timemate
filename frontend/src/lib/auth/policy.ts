@@ -42,7 +42,8 @@ export const validateNickname = (nickname: string) => {
 /** 로그인 후 돌아갈 경로 — 외부 주소로의 이동(오픈 리다이렉트) 차단 */
 export function safeNextPath(next: string | null | undefined, fallback = "/") {
   if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
-  if (/^\/(login|signup|find-password|reset-password)(\/|\?|$)/.test(next)) return fallback;
+  // /signup/social 은 예외 — 같은 이메일 계정으로 로그인한 뒤 소셜 계정 연결 화면으로 돌아와야 한다 (STEP 13)
+  if (/^\/(login|signup(?!\/social)|find-password|reset-password)(\/|\?|$)/.test(next)) return fallback;
   return next;
 }
 

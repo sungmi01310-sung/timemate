@@ -38,6 +38,7 @@ export function Photo({
           src={src}
           alt={ABOUT_PHOTOS[name].alt}
           loading={priority ? "eager" : "lazy"}
+          style={{ objectPosition: ABOUT_PHOTOS[name].position }}
           className="size-full object-cover transition-transform duration-[1200ms] ease-out group-hover/photo:scale-[1.05]"
         />
       ) : (

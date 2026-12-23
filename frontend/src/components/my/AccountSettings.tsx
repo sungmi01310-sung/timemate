@@ -4,6 +4,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, BellRing, Eye, KeyRound, Link2, LogOut, MonitorSmartphone, ShieldCheck, UserRound } from "lucide-react";
 import { Button, Card, ErrorState, Input, LoadingRegion, Modal, PasswordInput, Skeleton } from "@/components/common";
+import { SocialAccounts } from "./SocialAccounts";
 import { authApi, memberApi, type MemberSettings, type NotificationPreferences, type ProfileVisibility, type SettingsInput, type WithdrawalPreview } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 import { validatePassword, validatePasswordConfirm } from "@/lib/auth/policy";
@@ -123,15 +124,8 @@ function SettingsBody({ initial, reload }: { initial: MemberSettings; reload: ()
         </Section>
       )}
 
-      <Section icon={<Link2 size={18} />} title="소셜 계정 연결" desc="카카오·구글 계정 연결은 준비 중이에요. 지금은 이메일 계정으로만 로그인할 수 있어요.">
-        <ul className="grid gap-2 sm:grid-cols-2">
-          {["카카오", "Google"].map((p) => (
-            <li key={p} className="flex items-center justify-between rounded-xl bg-gray-100 px-4 py-3">
-              <span className="font-semibold">{p}</span>
-              <span className="text-caption font-semibold text-fg-muted">준비 중 · 미연동</span>
-            </li>
-          ))}
-        </ul>
+      <Section icon={<Link2 size={18} />} title="로그인 수단 · 소셜 계정 연결" desc="카카오·네이버·Google 계정을 연결하면 그 계정으로도 로그인할 수 있어요.">
+        <SocialAccounts />
       </Section>
 
       <Section icon={<Eye size={18} />} title="프로필 공개 범위" desc="재능 화면에 보이는 내 소개를 누구에게 보여 줄지 정해요.">
@@ -239,7 +233,14 @@ function BasicInfo({ settings, onSaved }: { settings: MemberSettings; onSaved: (
     <Section icon={<UserRound size={18} />} title="기본 정보" desc="닉네임·소개·사진은 프로필 관리에서 바꿀 수 있어요.">
       <form onSubmit={submit} className="grid gap-4 md:grid-cols-2">
         <Input label="이름" value={name} maxLength={50} error={dirty ? error : ""} onChange={(e) => setName(e.target.value)} />
-        <Input label="이메일" value={settings.memberEmail} readOnly disabled hint="이메일 변경은 본인 인증 기능이 준비되면 열려요." />
+        <Input
+          label="이메일"
+          value={settings.memberEmail ?? ""}
+          placeholder="등록된 이메일 없음 (소셜 가입)"
+          readOnly
+          disabled
+          hint={settings.memberEmail ? "이메일 변경은 본인 인증 기능이 준비되면 열려요." : "소셜 계정으로 가입해 이메일이 없어요. 로그인은 연결한 소셜 계정으로 해요."}
+        />
         <div className="flex items-center justify-between gap-2 md:col-span-2">
           <p className="text-caption text-fg-muted">가입일 {settings.joinedAt.slice(0, 10).replaceAll("-", ". ")}</p>
           <Button type="submit" size="sm" loading={saving} disabled={!dirty || !!error}>

@@ -38,7 +38,7 @@ export function GroupCard({ g, compact }: { g: GroupSummary; compact?: boolean }
   return (
     <Link href={`/community/groups/${g.id}`} className="group flex h-full flex-col gap-4 rounded-2xl">
       <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-pastel!">
-        <TalentImage src={g.imageUrl ?? undefined} category={g.category} className="size-full bg-pastel! transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none" />
+        <TalentImage src={g.imageUrl ?? undefined} category={g.category} seed={g.id} className="size-full bg-pastel! transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none" />
         <span className="absolute top-3 left-3">
           <Badge tone={tone} dot>
             {statusLabel}

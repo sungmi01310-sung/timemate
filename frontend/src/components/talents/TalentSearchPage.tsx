@@ -334,6 +334,7 @@ function NoResults({ query, keywords, onChange }: { query: TalentQuery; keywords
     <div className="rounded-md bg-gray-100 py-6">
       <EmptyState
         icon={<SearchX size={24} />}
+        illustration="search"
         title={query.q ? `'${query.q}'에 맞는 재능이 없어요` : "조건에 맞는 재능이 없어요"}
         description={
           query.q && hasFilters

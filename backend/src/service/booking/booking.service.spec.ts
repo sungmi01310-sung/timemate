@@ -14,24 +14,28 @@ function setup() {
   const bookingRepo = {
     transaction: vi.fn((fn: (t: unknown) => unknown) => fn(tx)),
     lockMembers: vi.fn(),
-    create: vi.fn().mockResolvedValue({}),
+    create: vi.fn().mockResolvedValue({ id: 7, histories: [{ id: 501 }] }),
     findParties: vi.fn(),
     changeStatus: vi.fn().mockResolvedValue(true),
     findDetail: vi.fn(),
   };
   const talentRepo = { findDetailById: vi.fn().mockResolvedValue(talent), findBusyIntervals: vi.fn().mockResolvedValue([]) };
-  const service = new BookingService(bookingRepo as never, talentRepo as never, { toPublicUrl: (v: unknown) => v } as never, { emit: vi.fn() } as never);
+  const outbox = { add: vi.fn(), kick: vi.fn() };
+  const service = new BookingService(bookingRepo as never, talentRepo as never, { toPublicUrl: (v: unknown) => v } as never, outbox as never);
   vi.spyOn(service, 'toDetail').mockReturnValue({} as never);
   vi.spyOn(service, 'detail').mockResolvedValue({} as never);
-  return { service, bookingRepo, talentRepo };
+  return { service, bookingRepo, talentRepo, outbox };
 }
 
 const dto = (startAt: string, extra = {}) => ({ talentId: 1, startAt, message: '안녕하세요 신청합니다', ...extra });
 
 describe('BookingService.create', () => {
   it('정상 신청: 회원 잠금 후 PENDING + 서버 계산 코인 + 스냅샷으로 저장', async () => {
-    const { service, bookingRepo } = setup();
+    const { service, bookingRepo, outbox } = setup();
     await service.create(20, dto('2026-12-22T19:00:00+09:00', { meetingType: 'OFFLINE' }), NOW);
+    // 같은 트랜잭션에 Outbox 기록(버전 = 첫 이력 id), 커밋 후 kick
+    expect(outbox.add).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ eventType: 'booking.requested', bookingId: 7, version: 501, memberIds: [20, 10] }));
+    expect(outbox.kick).toHaveBeenCalledTimes(1);
     expect(bookingRepo.lockMembers).toHaveBeenCalledWith(expect.anything(), [10, 20]);
     const [, data, changedBy] = bookingRepo.create.mock.calls[0];
     expect(data).toMatchObject({
@@ -95,14 +99,14 @@ describe('BookingService 상태 변경', () => {
     const { service, bookingRepo } = setup();
     bookingRepo.findParties.mockResolvedValue(pending);
     await service.accept(7, 10);
-    expect(bookingRepo.changeStatus).toHaveBeenCalledWith(7, 'PENDING', 'ACCEPTED', 10, null, {});
+    expect(bookingRepo.changeStatus).toHaveBeenCalledWith(7, 'PENDING', 'ACCEPTED', 10, null, {}, expect.any(Function));
   });
 
   it('거절 사유는 rejectReason 과 이력에 저장', async () => {
     const { service, bookingRepo } = setup();
     bookingRepo.findParties.mockResolvedValue(pending);
     await service.reject(7, 10, '  일정이 안 맞아요 ');
-    expect(bookingRepo.changeStatus).toHaveBeenCalledWith(7, 'PENDING', 'REJECTED', 10, '일정이 안 맞아요', { rejectReason: '일정이 안 맞아요' });
+    expect(bookingRepo.changeStatus).toHaveBeenCalledWith(7, 'PENDING', 'REJECTED', 10, '일정이 안 맞아요', { rejectReason: '일정이 안 맞아요' }, expect.any(Function));
   });
 
   it('이미 처리된 신청 / 동시 처리로 0건 변경 → 409', async () => {
