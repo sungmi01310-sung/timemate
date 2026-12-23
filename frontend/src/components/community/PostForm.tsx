@@ -190,8 +190,8 @@ export function PostForm({ initial }: { initial?: PostEdit }) {
               aria-checked={form.category === c.id}
               onClick={() => patch({ category: c.id as PostCategory })}
               className={cx(
-                "flex flex-col items-start rounded-md border px-3 py-2.5 text-left transition-colors",
-                form.category === c.id ? "border-navy bg-navy text-white" : "border-divider bg-surface hover:border-navy",
+                "flex flex-col items-start rounded-xl border px-3.5 py-3 text-left transition-colors",
+                form.category === c.id ? "border-transparent bg-tab-active text-white" : "border-divider bg-surface hover:border-point",
               )}
             >
               <span className="font-semibold">{c.label}</span>
@@ -202,7 +202,7 @@ export function PostForm({ initial }: { initial?: PostEdit }) {
       </fieldset>
 
       {form.category === "REVIEW" && (
-        <div className="rounded-md border border-divider bg-gray-50 p-4">
+        <div className="rounded-xl bg-sky-tint p-4">
           <p className="mb-2 inline-flex items-center gap-1 text-body-sm font-semibold">
             <BadgeCheck size={16} className="text-success" aria-hidden />
             거래 인증 (선택)
@@ -267,7 +267,7 @@ export function PostForm({ initial }: { initial?: PostEdit }) {
             </p>
             <div className="flex flex-wrap gap-2">
               {images.map((img, i) => (
-                <div key={img.id} className="relative size-24 overflow-hidden rounded-md border border-divider bg-gray-100">
+                <div key={img.id} className="relative size-24 overflow-hidden rounded-xl border border-divider bg-gray-100">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={img.url} alt={`첨부 이미지 ${i + 1}`} className="size-full object-cover" />
                   <button
@@ -281,7 +281,7 @@ export function PostForm({ initial }: { initial?: PostEdit }) {
                 </div>
               ))}
               {images.length < POST_LIMITS.images && (
-                <label className="grid size-24 cursor-pointer place-items-center rounded-md border border-dashed border-border text-fg-muted hover:border-navy hover:text-fg has-focus-visible:ring-2 has-focus-visible:ring-navy">
+                <label className="grid size-24 cursor-pointer place-items-center rounded-xl border border-dashed border-point/40 bg-point-soft/50 text-point-strong hover:border-point has-focus-visible:ring-2 has-focus-visible:ring-point">
                   <span className="flex flex-col items-center gap-1 text-caption">
                     <ImagePlus size={20} aria-hidden />
                     {uploading ? "올리는 중…" : "추가"}
@@ -317,7 +317,7 @@ export function PostForm({ initial }: { initial?: PostEdit }) {
             {form.tags.length > 0 && (
               <ul className="flex flex-wrap gap-1.5">
                 {form.tags.map((t) => (
-                  <li key={t} className="inline-flex items-center gap-1 rounded-full bg-gray-100 py-1 pr-1 pl-3 text-body-sm">
+                  <li key={t} className="inline-flex items-center gap-1 rounded-full bg-sub-soft py-1 pr-1 pl-3 text-body-sm text-sub-strong">
                     #{t}
                     <button type="button" onClick={() => patch({ tags: form.tags.filter((x) => x !== t) })} aria-label={`${t} 태그 삭제`} className="grid size-5 place-items-center rounded-full hover:bg-gray-200">
                       <X size={12} />
@@ -329,9 +329,9 @@ export function PostForm({ initial }: { initial?: PostEdit }) {
           </div>
         </>
       ) : (
-        <div className="rounded-lg border border-divider bg-surface p-5 md:p-6" aria-label="미리보기">
-          <p className="mb-2 text-caption font-semibold text-fg-muted">{POST_CATEGORIES.find((c) => c.id === form.category)?.label}</p>
-          <h2 className="text-h2 break-words">{form.title.trim() || "제목을 입력해 주세요"}</h2>
+        <div className="rounded-2xl bg-gray-50 p-5 md:p-8" aria-label="미리보기">
+          <p className="mb-2 text-caption font-bold text-point-strong">{POST_CATEGORIES.find((c) => c.id === form.category)?.label}</p>
+          <h2 className="text-[clamp(1.5rem,3vw,2rem)] leading-tight font-bold tracking-tight wrap-break-word">{form.title.trim() || "제목을 입력해 주세요"}</h2>
           <div className="mt-4 text-body-lg leading-relaxed break-words whitespace-pre-wrap">{form.content.trim() || "본문을 입력해 주세요"}</div>
           {images.length > 0 && (
             <div className="mt-4 flex flex-col gap-2">
@@ -345,7 +345,7 @@ export function PostForm({ initial }: { initial?: PostEdit }) {
         </div>
       )}
 
-      <div className="sticky bottom-[calc(var(--mobile-nav-h)+env(safe-area-inset-bottom))] -mx-(--gutter) flex gap-2 border-t border-divider bg-bg/95 px-(--gutter) py-3 backdrop-blur lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0">
+      <div className="sticky bottom-[calc(var(--mobile-nav-h)+env(safe-area-inset-bottom))] -mx-(--gutter) flex gap-2 border-t border-divider bg-surface/95 px-(--gutter) py-3 backdrop-blur lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0">
         <Button type="button" variant="secondary" onClick={() => (dirty ? setLeaveTo(editing ? `/community/${initial.id}` : "/community") : router.back())} disabled={submitting}>
           취소
         </Button>

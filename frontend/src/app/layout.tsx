@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1D2129",
+  themeColor: "#FFFFFF",
   width: "device-width",
   initialScale: 1,
   // 모바일 키보드가 열리면 레이아웃 높이를 줄인다 → 채팅 입력창이 키보드 위에 남는다

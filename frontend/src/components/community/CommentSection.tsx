@@ -366,7 +366,7 @@ export function CommentSection({
   };
 
   return (
-    <section id="comments" aria-labelledby="comments-title" className="mt-6 scroll-mt-[calc(var(--header-h)+16px)] rounded-lg border border-divider bg-surface p-5 md:p-6">
+    <section id="comments" aria-labelledby="comments-title" className="mt-10 scroll-mt-[calc(var(--header-h)+16px)] rounded-2xl bg-gray-50 p-5 md:p-7">
       <h2 id="comments-title" className="mb-4 inline-flex items-center gap-1.5 text-h4">
         <MessageCircle size={18} aria-hidden />
         댓글
@@ -375,7 +375,7 @@ export function CommentSection({
       {loggedIn ? (
         <CommentEditor placeholder="따뜻한 댓글을 남겨 주세요" submitLabel="등록" onSubmit={(content) => write(content)} />
       ) : (
-        <p className="rounded-md bg-gray-50 px-4 py-3 text-body-sm text-fg-muted">
+        <p className="rounded-md bg-surface px-4 py-3 text-body-sm text-fg-muted">
           <Link href={`/login?next=${encodeURIComponent(`/community/${postId}`)}`} className="font-semibold text-fg underline underline-offset-2">
             로그인
           </Link>

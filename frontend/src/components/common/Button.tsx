@@ -24,10 +24,10 @@ export type ButtonProps = ButtonAsButton | ButtonAsLink;
 /* 상태별 스타일: hover / active(눌림) / disabled 를 variant 마다 정의 */
 const VARIANT: Record<ButtonVariant, string> = {
   primary: "bg-navy text-white hover:bg-navy-hover active:bg-navy-active",
-  accent: "bg-point text-navy hover:bg-point-hover active:bg-point-active",
+  accent: "bg-point text-white hover:bg-point-hover active:bg-point-active",
   // gray-200: 페이지 배경(#F5F6F8) 위에서도 버튼 윤곽이 보이도록
   secondary: "bg-gray-200 text-fg hover:bg-gray-300 active:bg-gray-400",
-  outline: "border border-border bg-surface text-fg hover:border-navy active:bg-gray-100",
+  outline: "border border-border bg-surface text-fg hover:border-fg active:bg-gray-100",
   ghost: "bg-transparent text-fg-secondary hover:bg-gray-100 hover:text-fg active:bg-gray-200",
   danger: "bg-error-soft text-error hover:bg-[#fadcdd] active:bg-[#f6c9cb]",
 };
@@ -45,8 +45,8 @@ const DISABLED =
 
 /**
  * 공통 버튼.
- * - primary  : 네이비. 화면의 기본 액션
- * - accent   : 민트. 신청·결제 등 핵심 CTA (화면당 1개 권장)
+ * - primary  : 잉크(#17191D). 화면의 기본 액션
+ * - accent   : 블루(#3867ED). 신청·결제 등 핵심 CTA (화면당 1개 권장)
  * - secondary / outline / ghost / danger
  * href 가 있으면 <Link>(페이지 이동), 없으면 <button>(동작)으로 렌더링한다.
  */

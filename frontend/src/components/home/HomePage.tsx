@@ -1,84 +1,39 @@
 "use client";
 
-import { useState } from "react";
-import { Tabs } from "@/components/common";
-import { getPopularTalents, getRecommendedTalents } from "@/lib/api/talents";
-import { useAsync } from "@/lib/useAsync";
 import { useAuthStore } from "@/store/authStore";
-import { CATEGORIES, type CategoryId } from "@/types";
 import { HomeHero } from "./HomeHero";
-import { CoinSection } from "./CoinSection";
-import { CategorySection } from "./CategorySection";
-import { TalentSection } from "./TalentSection";
-import { HowItWorks } from "./HowItWorks";
+import { BrandStory } from "./BrandStory";
+import { TimeCoinSection } from "./TimeCoinSection";
+import { TalentDiscovery } from "./TalentDiscovery";
+import { CategoryIndex } from "./CategoryIndex";
+import { CommunityEditorial } from "./CommunityEditorial";
 import { RecentActivity } from "./RecentActivity";
-import { BottomCta } from "./BottomCta";
-import { PublicStats } from "./PublicStats";
-
-type PopularFilter = "all" | CategoryId;
+import { HomeCta } from "./HomeCta";
 
 /**
- * 메인 페이지.
- * 섹션 순서: 히어로 → Time Coin + 카테고리 → 추천 재능 → 인기 재능 → 이용 방법 → 최근 활동(회원) → 하단 CTA
- * 재능 데이터는 실제 API(lib/api/talents)로 조회한다.
+ * 메인 페이지 (2026.12 디자인 리뉴얼)
+ *   01 Main Visual → 02 Brand Story(공개 통계) → 03 Time Coin(내 지갑) → 04 Talent Discovery(추천·인기)
+ *   → 05 Category → 06 Community → (회원) 최근 활동 → 07 CTA
+ * 섹션마다 배치를 다르게 하고, 블루 그라데이션은 메인 비주얼·핵심 브랜드 요소에만 쓴다.
+ * 데이터는 모두 실제 API (재능·통계·지갑·커뮤니티). 화면은 표시만 하고 계산·변경은 백엔드가 한다.
  */
 export function HomePage() {
   const user = useAuthStore((s) => s.user);
-  const [popularFilter, setPopularFilter] = useState<PopularFilter>("all");
-
-  // 추천: 신청이 많은 재능 → 최신순 (내 재능 제외). 관심 분야·평점 기반 추천은 데이터가 쌓인 뒤 도입
-  const recommended = useAsync(() => getRecommendedTalents({ excludeUserId: user?.id }), [user?.id]);
-  const popular = useAsync(
-    () => getPopularTalents({ category: popularFilter === "all" ? undefined : popularFilter }),
-    [popularFilter],
-  );
 
   return (
-    <>
+    <div className="bg-surface">
       <HomeHero />
-
-      <div className="page-container flex flex-col gap-14 py-12 md:gap-20 md:py-16">
-        <PublicStats />
-
-        <div className="grid grid-cols-1 items-stretch gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-8">
-          <CoinSection />
-          <CategorySection />
+      <BrandStory />
+      <TimeCoinSection />
+      <TalentDiscovery />
+      <CategoryIndex />
+      <CommunityEditorial />
+      {user && (
+        <div className="page-container pt-24 md:pt-32">
+          <RecentActivity userId={user.id} />
         </div>
-
-        <TalentSection
-          id="recommended"
-          title={user ? "추천 재능" : "평점 높은 재능"}
-          description={user ? "관심 분야를 바탕으로 골라봤어요." : "후기로 검증된 재능을 만나보세요."}
-          moreHref="/talents?sort=recommended"
-          {...recommended}
-          onRetry={recommended.reload}
-        />
-
-        <TalentSection
-          id="popular"
-          title="인기 재능"
-          description="지금 가장 많이 찾는 재능이에요."
-          moreHref={popularFilter === "all" ? "/talents?sort=popular" : `/talents?sort=popular&category=${popularFilter}`}
-          toolbar={
-            <Tabs<PopularFilter>
-              variant="pill"
-              ariaLabel="인기 재능 카테고리"
-              value={popularFilter}
-              onChange={setPopularFilter}
-              items={[{ value: "all", label: "전체" }, ...CATEGORIES.map((c) => ({ value: c.id, label: c.label }))]}
-            />
-          }
-          {...popular}
-          onRetry={popular.reload}
-        />
-      </div>
-
-      <HowItWorks />
-
-      <div className="page-container flex flex-col gap-14 py-12 md:gap-20 md:py-16">
-        {user && <RecentActivity userId={user.id} />}
-        <BottomCta />
-      </div>
-    </>
+      )}
+      <HomeCta />
+    </div>
   );
 }

@@ -8,6 +8,7 @@ import { getGroups } from "@/lib/community/groups";
 import { useAsync } from "@/lib/useAsync";
 import { CATEGORIES, type CategoryId } from "@/types";
 import { useAuthStore } from "@/store/authStore";
+import { ListHero, chipActive } from "./ListHero";
 import { GroupCard } from "./GroupCard";
 
 /** 모임 목록 — 조건은 URL 쿼리 (category / status / q / page) */
@@ -62,16 +63,20 @@ export function GroupListPage() {
   const createHref = loggedIn ? "/community/groups/new" : `/login?next=${encodeURIComponent("/community/groups/new")}`;
 
   return (
-    <div className="page-container">
-      <section className="mb-6 rounded-xl bg-secondary-soft px-6 py-8 md:mb-8 md:px-10 md:py-10">
-        <h1 className="text-h1 text-balance">혼자보다 함께, 더 멀리 성장해요.</h1>
-        <p className="mt-2 text-fg-secondary text-pretty">관심사가 비슷한 메이트를 만나 새로운 배움을 시작해 보세요.</p>
-        <Button href={createHref} className="mt-5" leftIcon={<Plus size={18} />}>
-          모임 만들기
-        </Button>
-      </section>
+    <div className="-mt-6 -mb-16 bg-surface pb-16 md:-mt-8 lg:-mt-10">
+      <ListHero
+        eyebrow="Study · Group"
+        title="혼자보다 함께, 더 멀리 성장해요."
+        desc="관심사가 비슷한 메이트를 만나 새로운 배움을 시작해 보세요."
+        action={
+          <Button href={createHref} leftIcon={<Plus size={18} />}>
+            모임 만들기
+          </Button>
+        }
+      />
 
-      <div className="mb-4 flex flex-col gap-3">
+      <div className="page-container pt-8 md:pt-10">
+      <div className="mb-8 flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <Tabs
             variant="pill"
@@ -88,11 +93,11 @@ export function GroupListPage() {
           </div>
         </div>
         <nav aria-label="모임 카테고리" className="-mx-(--gutter) flex gap-2 overflow-x-auto px-(--gutter) pb-1 [scrollbar-width:none]">
-          <Chip selected={!query.category} onClick={() => update({ category: null })}>
+          <Chip selected={!query.category} className={chipActive(!query.category)} onClick={() => update({ category: null })}>
             전체
           </Chip>
           {CATEGORIES.map((c) => (
-            <Chip key={c.id} selected={query.category === c.id} onClick={() => update({ category: c.id })}>
+            <Chip key={c.id} selected={query.category === c.id} className={chipActive(query.category === c.id)} onClick={() => update({ category: c.id })}>
               {c.label}
             </Chip>
           ))}
@@ -103,16 +108,16 @@ export function GroupListPage() {
         <LoadingRegion label="모임을 불러오는 중">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 6 }, (_, i) => (
-              <Skeleton key={i} className="h-80 rounded-lg" />
+              <Skeleton key={i} className="h-80 rounded-2xl" />
             ))}
           </div>
         </LoadingRegion>
       ) : groups.error ? (
-        <div className="rounded-lg border border-divider bg-surface">
+        <div className="rounded-2xl bg-gray-50">
           <ErrorState title="모임을 불러오지 못했어요" onRetry={groups.reload} />
         </div>
       ) : !groups.data?.items.length ? (
-        <div className="rounded-lg border border-divider bg-surface">
+        <div className="rounded-2xl bg-gray-50">
           <EmptyState
             icon={<Users size={24} />}
             title={query.status === "recruiting" ? "지금 모집 중인 모임이 없어요" : "조건에 맞는 모임이 없어요"}
@@ -122,7 +127,7 @@ export function GroupListPage() {
         </div>
       ) : (
         <>
-          <ul className="grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3">
+          <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {groups.data.items.map((g) => (
               <li key={g.id}>
                 <GroupCard g={g} />
@@ -132,6 +137,7 @@ export function GroupListPage() {
           <Pagination className="mt-8" page={groups.data.page} totalPages={groups.data.totalPages} onChange={(page) => update({ page })} />
         </>
       )}
+      </div>
     </div>
   );
 }

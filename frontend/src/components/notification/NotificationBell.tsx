@@ -66,11 +66,11 @@ export function NotificationBell({ className }: { className?: string }) {
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => setOpen((v) => !v)}
-        className="relative flex size-10 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/10 hover:text-white"
+        className="relative flex size-10 items-center justify-center rounded-full text-fg-secondary transition-colors hover:bg-gray-100 hover:text-fg"
       >
         <Bell size={20} />
         {unread > 0 && (
-          <span className="absolute top-1 right-0.5 min-w-[18px] rounded-full border-2 border-navy bg-error px-1 text-center text-[10px] leading-[14px] font-bold text-white">
+          <span className="absolute top-1 right-0.5 min-w-[18px] rounded-full border-2 border-white bg-error px-1 text-center text-[10px] leading-[14px] font-bold text-white">
             {unread > 9 ? "9+" : unread}
           </span>
         )}
@@ -81,12 +81,12 @@ export function NotificationBell({ className }: { className?: string }) {
           id={panelId}
           role="dialog"
           aria-label="최근 알림"
-          className="fixed inset-x-3 top-[calc(var(--header-h)+8px)] z-50 overflow-hidden rounded-lg border border-divider bg-surface text-fg shadow-lg sm:absolute sm:inset-x-auto sm:top-[calc(100%+8px)] sm:right-0 sm:w-[380px]"
+          className="fixed inset-x-3 top-[calc(var(--header-h)+8px)] z-50 overflow-hidden rounded-2xl border border-divider bg-surface text-fg shadow-[0_16px_48px_rgb(23_25_29/0.14)] sm:absolute sm:inset-x-auto sm:top-[calc(100%+8px)] sm:right-0 sm:w-[380px]"
         >
           <div className="flex items-center justify-between gap-2 border-b border-divider px-4 py-3">
             <div>
               <strong className="text-body-md">알림</strong>
-              <span className="ml-2 text-caption text-fg-muted">읽지 않음 {unread}개</span>
+              <span className="ml-2 rounded-full bg-point-soft px-2 py-0.5 text-caption font-semibold text-point-strong">읽지 않음 {unread}개</span>
             </div>
             <Button size="sm" variant="ghost" onClick={readAll} disabled={unread === 0 || busy}>
               모두 읽음

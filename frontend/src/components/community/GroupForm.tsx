@@ -122,7 +122,7 @@ export function GroupForm() {
               </button>
             </div>
           ) : (
-            <label className="grid h-24 w-40 cursor-pointer place-items-center rounded-md border border-dashed border-border text-caption text-fg-muted hover:border-navy has-focus-visible:ring-2 has-focus-visible:ring-navy">
+            <label className="grid h-24 w-40 cursor-pointer place-items-center rounded-md border border-dashed border-border text-caption text-fg-muted hover:border-point has-focus-visible:ring-2 has-focus-visible:ring-point">
               <span className="flex flex-col items-center gap-1">
                 <ImagePlus size={20} aria-hidden />
                 {uploading ? "올리는 중…" : "이미지 추가"}
@@ -143,7 +143,7 @@ export function GroupForm() {
         <legend className="mb-2 text-body-md font-semibold">진행 방식</legend>
         <div className="flex flex-wrap gap-2" role="radiogroup">
           {(Object.keys(MEETING_LABEL) as MeetingType[]).map((m) => (
-            <button key={m} type="button" role="radio" aria-checked={f.meetingType === m} onClick={() => set({ meetingType: m })} className={cx("h-10 rounded-md border px-4 text-body-sm font-medium", f.meetingType === m ? "border-navy bg-navy text-white" : "border-divider bg-surface hover:border-navy")}>
+            <button key={m} type="button" role="radio" aria-checked={f.meetingType === m} onClick={() => set({ meetingType: m })} className={cx("h-10 rounded-full border px-4 text-body-sm font-medium", f.meetingType === m ? "border-transparent bg-tab-active text-white" : "border-divider bg-surface hover:border-point")}>
               {MEETING_LABEL[m]}
             </button>
           ))}
@@ -169,7 +169,7 @@ export function GroupForm() {
         <legend className="mb-2 text-body-md font-semibold">참여 방식</legend>
         <div className="flex flex-wrap gap-2" role="radiogroup">
           {(Object.keys(JOIN_POLICY_LABEL) as JoinPolicy[]).map((p) => (
-            <button key={p} type="button" role="radio" aria-checked={f.joinPolicy === p} onClick={() => set({ joinPolicy: p })} className={cx("h-10 rounded-md border px-4 text-body-sm font-medium", f.joinPolicy === p ? "border-navy bg-navy text-white" : "border-divider bg-surface hover:border-navy")}>
+            <button key={p} type="button" role="radio" aria-checked={f.joinPolicy === p} onClick={() => set({ joinPolicy: p })} className={cx("h-10 rounded-full border px-4 text-body-sm font-medium", f.joinPolicy === p ? "border-transparent bg-tab-active text-white" : "border-divider bg-surface hover:border-point")}>
               {JOIN_POLICY_LABEL[p]}
             </button>
           ))}

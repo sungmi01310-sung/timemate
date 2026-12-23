@@ -108,16 +108,23 @@ export function NotificationCenter() {
   });
 
   return (
-    <div className="page-container max-w-[860px]">
-      <header className="mb-6">
-        <h1 className="text-h1">나의 새로운 소식</h1>
-        <p className="mt-1 text-body-md text-fg-muted">재능 교환부터 성장 활동까지, 중요한 소식을 확인해 보세요.</p>
+    <div className="-mt-6 -mb-16 bg-surface pb-16 md:-mt-8 lg:-mt-10">
+    <div className="page-container max-w-[860px] pt-8 md:pt-12">
+      <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-caption font-bold tracking-[0.16em] text-point uppercase">Notifications</p>
+          <h1 className="mt-2 text-[clamp(1.75rem,3.6vw,2.5rem)] leading-tight font-bold tracking-tight">나의 새로운 소식</h1>
+          <p className="mt-2 text-body-md text-fg-muted">재능 교환부터 성장 활동까지, 중요한 소식을 확인해 보세요.</p>
+        </div>
+        <p className="rounded-full bg-point-soft px-4 py-2 text-body-sm font-semibold text-point-strong" aria-live="polite">
+          읽지 않은 알림 <b className="text-body-md">{unread > 99 ? "99+" : unread}</b>개
+        </p>
       </header>
 
       <div className="mb-4 flex flex-col gap-3">
         <div role="group" aria-label="알림 분류" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] md:flex-wrap md:overflow-visible">
           {NOTIFICATION_FILTERS.map((x) => (
-            <Chip key={x.value} selected={filter === x.value} onClick={() => go({ filter: x.value })}>
+            <Chip key={x.value} selected={filter === x.value} className={filter === x.value ? "border-transparent! bg-tab-active! text-white!" : undefined} onClick={() => go({ filter: x.value })}>
               {x.label}
               {x.value === "UNREAD" && unread > 0 && <span className="text-caption font-bold">{unread > 99 ? "99+" : unread}</span>}
             </Chip>
@@ -144,7 +151,7 @@ export function NotificationCenter() {
 
       {list.loading ? (
         <LoadingRegion label="알림 불러오는 중">
-          <div className="flex flex-col gap-2 rounded-lg border border-divider bg-surface p-3">
+          <div className="flex flex-col gap-2 rounded-2xl bg-gray-50 p-3">
             {Array.from({ length: 5 }, (_, i) => (
               <div key={i} className="flex gap-3 p-2">
                 <Skeleton className="size-10 rounded-full" />
@@ -157,11 +164,11 @@ export function NotificationCenter() {
           </div>
         </LoadingRegion>
       ) : list.error || !data ? (
-        <div className="rounded-lg border border-divider bg-surface">
+        <div className="rounded-2xl bg-gray-50">
           <ErrorState title="알림을 불러오지 못했어요" onRetry={list.reload} />
         </div>
       ) : data.items.length === 0 ? (
-        <div className="rounded-lg border border-divider bg-surface">
+        <div className="rounded-2xl bg-gray-50">
           <EmptyState
             icon={<BellOff size={24} />}
             title="아직 새로운 알림이 없어요."
@@ -181,8 +188,12 @@ export function NotificationCenter() {
         <div className="flex flex-col gap-5">
           {groupByDay(data.items).map((g) => (
             <section key={g.label} aria-label={g.label}>
-              <h2 className="mb-2 px-1 text-body-sm font-semibold text-fg-muted">{g.label}</h2>
-              <div className="flex flex-col gap-1 rounded-lg border border-divider bg-surface p-1.5">
+              <h2 className="mb-2 flex items-center gap-2 px-1 text-body-sm font-bold text-fg">
+                {g.label}
+                <span className="text-caption font-semibold text-fg-muted">{g.items.length}</span>
+                <span className="h-px flex-1 bg-divider" aria-hidden />
+              </h2>
+              <div className="flex flex-col gap-1">
                 {g.items.map((x) => (
                   <NotificationItem key={x.id} item={toAppNotification(x)} onRead={onRead} onRemove={onRemove} />
                 ))}
@@ -195,6 +206,7 @@ export function NotificationCenter() {
           </p>
         </div>
       )}
+    </div>
     </div>
   );
 }

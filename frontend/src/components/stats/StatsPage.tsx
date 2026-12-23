@@ -18,6 +18,7 @@ import { useRefreshable } from "@/lib/useRefreshable";
 import { useMyRealtime } from "@/lib/my/realtime";
 import { categoryLabel, CATEGORIES, type CategoryId } from "@/types";
 import { cx } from "@/lib/format";
+import { chipActive } from "@/components/community/ListHero";
 import { ActivityHeatmap } from "./ActivityHeatmap";
 import { DOWN_COLOR, MirrorBarChart, UP_COLOR } from "./MirrorBarChart";
 
@@ -77,8 +78,9 @@ export function StatsPage() {
   return (
     <div className="flex flex-col gap-5">
       <header>
-        <h1 className="text-h1">당신의 시간이 만들어낸 성장</h1>
-        <p className="mt-1 text-body-md text-fg-muted">나누고 배운 시간만큼, 당신의 가능성도 커지고 있어요.</p>
+        <p className="text-caption font-bold tracking-[0.16em] text-point uppercase">Growth Report</p>
+        <h1 className="mt-1 text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">당신의 시간이 만들어낸 성장</h1>
+        <p className="mt-2 text-body-md text-fg-muted">나누고 배운 시간만큼, 당신의 가능성도 커지고 있어요.</p>
       </header>
 
       <PeriodPicker query={query} onChange={go} />
@@ -109,14 +111,14 @@ export function StatsPage() {
           <Skeleton className="mt-4 h-72 rounded-lg" />
         </LoadingRegion>
       ) : data.error || !data.data ? (
-        <Card padded={false}>
+        <Card padded={false} className="rounded-2xl!">
           <ErrorState title="통계를 불러오지 못했어요" onRetry={data.reload} />
         </Card>
       ) : (
         <StatsBody data={data.data} />
       )}
 
-      <Card>
+      <Card className="rounded-2xl!">
         <SectionTitle icon={<CalendarDays size={18} />} title="활동 기록" desc="최근 1년, 성장 활동이 있었던 날을 모아 봤어요." />
         {activity.loading ? (
           <Skeleton className="h-32 rounded-md" />
@@ -161,6 +163,7 @@ function PeriodPicker({ query, onChange }: { query: StatQuery; onChange: (q: Sta
           <Chip
             key={x.value}
             selected={query.period === x.value}
+            className={chipActive(query.period === x.value)}
             onClick={() => {
               setOpen(false);
               onChange({ period: x.value });
@@ -169,12 +172,12 @@ function PeriodPicker({ query, onChange }: { query: StatQuery; onChange: (q: Sta
             {x.label}
           </Chip>
         ))}
-        <Chip selected={query.period === "custom" || open} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        <Chip selected={query.period === "custom" || open} className={chipActive(query.period === "custom" || open)} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
           사용자 지정
         </Chip>
       </div>
       {open && (
-        <div className="flex flex-wrap items-end gap-2 rounded-lg border border-divider bg-surface p-3">
+        <div className="flex flex-wrap items-end gap-2 rounded-2xl bg-sky-tint p-4">
           <label className="flex flex-col gap-1 text-caption text-fg-muted">
             시작일
             <Input type="date" value={from} max={today} onChange={(e) => setFrom(e.target.value)} className="w-40" />
@@ -226,7 +229,7 @@ function StatsBody({ data }: { data: Loaded }) {
       </div>
 
       {nothing && (
-        <Card padded={false}>
+        <Card padded={false} className="rounded-2xl!">
           <EmptyState
             icon={<Sprout size={24} />}
             title="이 기간에는 아직 기록된 성장이 없어요"
@@ -237,7 +240,7 @@ function StatsBody({ data }: { data: Loaded }) {
       )}
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <Card>
+        <Card className="rounded-2xl!">
           <SectionTitle icon={<Clock3 size={18} />} title="나누고 배운 시간" desc="정산 완료된 재능 교환 기준" />
           <MirrorBarChart
             points={trades.points.map((pt) => ({
@@ -256,7 +259,7 @@ function StatsBody({ data }: { data: Loaded }) {
           />
         </Card>
 
-        <Card>
+        <Card className="rounded-2xl!">
           <SectionTitle icon={<Coins size={18} />} title="Time Coin 흐름" desc={`지금 사용 가능 ${wallet.availableBalance} TC · 잠김 ${wallet.lockedBalance} TC`} />
           <MirrorBarChart
             points={wallet.points.map((pt) => ({
@@ -276,12 +279,12 @@ function StatsBody({ data }: { data: Loaded }) {
       </div>
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <Card>
+        <Card className="rounded-2xl!">
           <SectionTitle icon={<Award size={18} />} title="분야별 교환 시간" desc="어떤 분야에서 시간을 나누고 배웠는지" />
           <CategoryBars data={categories} />
         </Card>
 
-        <Card>
+        <Card className="rounded-2xl!">
           <SectionTitle icon={<MessageSquare size={18} />} title="커뮤니티 · 챌린지" desc="함께 성장한 기록" />
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <MiniStat label="쓴 글" value={`${community.posts}개`} />
@@ -296,7 +299,7 @@ function StatsBody({ data }: { data: Loaded }) {
         </Card>
       </div>
 
-      <Card>
+      <Card className="rounded-2xl!">
         <SectionTitle icon={<Award size={18} />} title="성장 배지" desc="가입 후 실제 기록으로 계산해요. 배지로 Time Coin이 지급되지는 않아요." />
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {summary.badges.map((b) => (
@@ -311,7 +314,7 @@ function StatsBody({ data }: { data: Loaded }) {
 function SectionTitle({ icon, title, desc }: { icon: ReactNode; title: string; desc?: string }) {
   return (
     <div className="mb-4 flex items-start gap-3">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-point/15 text-navy">{icon}</span>
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-point-soft text-point">{icon}</span>
       <div>
         <h2 className="text-h3">{title}</h2>
         {desc && <p className="mt-0.5 text-body-sm text-fg-muted">{desc}</p>}
@@ -322,9 +325,9 @@ function SectionTitle({ icon, title, desc }: { icon: ReactNode; title: string; d
 
 function Tile({ icon, label, value, sub }: { icon: ReactNode; label: string; value: string; sub?: string }) {
   return (
-    <div className="rounded-lg border border-divider bg-surface p-4">
+    <div className="rounded-2xl border border-divider bg-surface p-4 shadow-[0_6px_18px_-12px_rgba(23,25,29,0.18)]">
       <p className="flex items-center gap-1.5 text-caption font-semibold text-fg-muted">
-        <span className="text-secondary">{icon}</span>
+        <span className="flex size-7 items-center justify-center rounded-lg bg-point-soft text-point">{icon}</span>
         {label}
       </p>
       <p className="mt-1.5 text-h2 font-bold">{value}</p>
@@ -335,7 +338,7 @@ function Tile({ icon, label, value, sub }: { icon: ReactNode; label: string; val
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md bg-gray-50 px-3 py-2.5">
+    <div className="rounded-xl bg-gray-50 px-3 py-2.5">
       <dt className="text-caption text-fg-muted">{label}</dt>
       <dd className="mt-0.5 text-body-lg font-bold">{value}</dd>
     </div>
@@ -392,20 +395,20 @@ function BadgeCard({ badge: b }: { badge: Badge }) {
   const pct = Math.min(100, Math.round((b.current / b.target) * 100));
   const fmt = (v: number) => (b.unit === "분" ? formatMinutes(v) : `${v}${b.unit}`);
   return (
-    <li className={cx("flex gap-3 rounded-lg border p-4", b.earned ? "border-point/60 bg-point/10" : "border-divider bg-surface")}>
-      <span className={cx("flex size-11 shrink-0 items-center justify-center rounded-full", b.earned ? "bg-navy text-point" : "bg-gray-100 text-gray-400")}>
+    <li className={cx("flex gap-3 rounded-2xl border p-4", b.earned ? "border-point/30 bg-point-soft" : "border-divider bg-surface")}>
+      <span className={cx("flex size-11 shrink-0 items-center justify-center rounded-full", b.earned ? "bg-[linear-gradient(135deg,#2347c2,#3867ed_55%,#5aa6f0)] text-white" : "bg-gray-100 text-gray-400")}>
         {b.earned ? <Award size={22} aria-hidden /> : <Lock size={18} aria-hidden />}
       </span>
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-2 font-semibold">
           {b.label}
-          <span className={cx("rounded-full px-2 text-caption", b.earned ? "bg-navy text-white" : "bg-gray-100 text-fg-muted")}>{b.earned ? "획득" : "도전 중"}</span>
+          <span className={cx("rounded-full px-2 text-caption", b.earned ? "bg-point text-white" : "bg-gray-100 text-fg-muted")}>{b.earned ? "획득" : "도전 중"}</span>
         </p>
         <p className="mt-0.5 text-caption text-fg-muted">{b.description}</p>
         {!b.earned && (
           <div className="mt-2">
             <div className="h-1.5 overflow-hidden rounded-full bg-gray-100" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`${b.label} 진행률`}>
-              <div className="h-full rounded-full bg-secondary" style={{ width: `${pct}%` }} />
+              <div className="h-full rounded-full bg-point" style={{ width: `${pct}%` }} />
             </div>
             <p className="mt-1 text-caption text-fg-muted">
               {fmt(Math.min(b.current, b.target))} / {fmt(b.target)}

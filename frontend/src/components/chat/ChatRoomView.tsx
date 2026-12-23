@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { ChevronLeft, ReceiptText, WifiOff } from "lucide-react";
-import { Avatar, Badge, Button, ErrorState, Skeleton, Spinner } from "@/components/common";
+import { Avatar, Button, ErrorState, Skeleton, Spinner } from "@/components/common";
+import { cx } from "@/lib/format";
 import { BOOKING_STATUS_META, displayStatus } from "@/lib/booking/policy";
 import { useNow } from "@/lib/useNow";
 import { useAuthStore } from "@/store/authStore";
@@ -61,14 +62,14 @@ function Room({ roomId, memberId }: { roomId: number; memberId: number }) {
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="flex items-center gap-1.5">
                   <strong className="truncate">{detail.counterpart.nickname}</strong>
-                  <span className="shrink-0 text-caption text-fg-muted">{online ? "접속 중" : "오프라인"}</span>
+                  <span className={cx("inline-flex shrink-0 items-center gap-1 text-caption", online ? "font-semibold text-success" : "text-fg-muted")}>
+                    <span className={cx("size-1.5 rounded-full", online ? "bg-success" : "bg-gray-300")} aria-hidden />
+                    {online ? "접속 중" : "오프라인"}
+                  </span>
                 </span>
                 <span className="flex min-w-0 items-center gap-1.5 text-caption text-fg-muted">
-                  {meta && (
-                    <Badge tone={meta.tone} className="shrink-0">
-                      {meta.label}
-                    </Badge>
-                  )}
+                  {meta && <span className="shrink-0 font-semibold text-point-strong">{meta.label}</span>}
+                  {meta && <span aria-hidden>·</span>}
                   <span className="truncate">{detail.booking.talentTitle}</span>
                 </span>
               </div>
@@ -116,8 +117,8 @@ function Room({ roomId, memberId }: { roomId: number; memberId: number }) {
 
       {detail && (
         <>
-          <aside aria-label="거래 정보" className="hidden w-[340px] shrink-0 overflow-y-auto border-l border-divider bg-surface xl:block">
-            <h2 className="border-b border-divider px-4 py-3 text-h3">거래 정보</h2>
+          <aside aria-label="거래 정보" className="hidden w-90 shrink-0 overflow-y-auto border-l border-divider bg-surface xl:block">
+            <h2 className="border-b border-divider px-5 pt-5 pb-4 text-[1.125rem] font-bold tracking-tight">거래 정보</h2>
             <ChatTradePanel bookingId={detail.bookingId} />
           </aside>
           <TradeDrawer open={tradeOpen} onClose={() => setTradeOpen(false)}>
@@ -129,12 +130,32 @@ function Room({ roomId, memberId }: { roomId: number; memberId: number }) {
   );
 }
 
-/** 연결 상태 — 연결됨일 때는 표시하지 않는다 */
+/**
+ * 소켓 연결 상태 — chatStore 의 ConnectionState 를 그대로 보여 준다
+ * connected: 실시간 연결됨 / connecting: 연결하는 중 / reconnecting: 다시 연결하는 중 / idle: 연결 끊김
+ * (서버가 별도 오류 상태를 주지 않아 Error 는 "연결 끊김"으로 함께 표시한다)
+ */
 function ConnectionStatus({ state }: { state: ConnectionState }) {
-  if (state === "connected") return null;
-  const label = state === "reconnecting" ? "다시 연결하는 중" : state === "connecting" ? "연결하는 중" : "연결 안 됨";
+  if (state === "connected") {
+    return (
+      <span role="status" className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-point-soft px-2.5 py-1 text-caption font-semibold text-point-strong max-sm:hidden">
+        <span className="relative flex size-2" aria-hidden>
+          <span className="absolute inset-0 animate-ping rounded-full bg-point/50 motion-reduce:animate-none" />
+          <span className="relative size-2 rounded-full bg-point" />
+        </span>
+        실시간 연결됨
+      </span>
+    );
+  }
+  const label = state === "reconnecting" ? "다시 연결하는 중" : state === "connecting" ? "연결하는 중" : "연결 끊김";
   return (
-    <span role="status" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warning-soft px-2.5 py-1 text-caption font-semibold text-warning">
+    <span
+      role="status"
+      className={cx(
+        "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-caption font-semibold",
+        state === "idle" ? "bg-error-soft text-error" : "bg-warning-soft text-warning",
+      )}
+    >
       {state === "idle" ? <WifiOff size={13} aria-hidden /> : <Spinner size={12} />}
       <span className="max-sm:sr-only">{label}</span>
     </span>

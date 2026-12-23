@@ -34,6 +34,8 @@ interface AuthState {
 }
 
 const signedOut = { status: "guest" as const, member: null, user: null, isLoggedIn: false, signedOutByUser: false };
+/** 로그아웃 요청이 진행 중인지 (그 사이 도착한 401 을 세션 만료로 처리하지 않기 위함) */
+let loggingOut = false;
 
 export const useAuthStore = create<AuthState>()((set) => ({
   status: "loading",
@@ -51,24 +53,30 @@ export const useAuthStore = create<AuthState>()((set) => ({
       useAuthStore.getState().setMember(data);
     } catch {
       // 401(세션 없음)·서버 미기동 모두 비회원으로 처리 → 보호 페이지는 로그인으로 이동
+      // 단, 로그아웃 중이거나 이미 비회원이면 그대로 둔다 (로그아웃 직후 채팅 소켓 재확인 등)
+      if (loggingOut || useAuthStore.getState().status === "guest") return;
       set(signedOut);
     }
   },
 
   logout: async () => {
+    loggingOut = true;
     try {
       await authApi.logout();
     } finally {
       set({ ...signedOut, signedOutByUser: true });
+      loggingOut = false;
     }
   },
 }));
 
-// refresh 까지 실패 → 로그인 만료: 로컬 상태 정리
-// 이미 로그아웃·탈퇴로 정리된 뒤 늦게 도착한 401(알림 동기화 등)은 무시한다 — signedOutByUser 를 덮어쓰지 않도록
-setSessionExpiredHandler(() => {
+// refresh 까지 실패 → 로그인 만료: 로컬 상태 정리 (API 401·채팅 소켓 인증 실패 공통)
+// 다음 경우는 무시한다 — signedOutByUser 를 덮어써 로그인 화면으로 잘못 보내지 않도록
+//  - 로그아웃 요청 중에 함께 나간 요청(채팅·지갑 등)이 401 을 받은 경우
+//  - 이미 로그아웃·탈퇴로 정리된 뒤 늦게 도착한 401(알림 동기화 등)
+export function expireSession() {
   const st = useAuthStore.getState();
-  if (st.status === "guest") return;
+  if (loggingOut || st.status === "guest") return;
   st.clear();
-});
-
+}
+setSessionExpiredHandler(expireSession);

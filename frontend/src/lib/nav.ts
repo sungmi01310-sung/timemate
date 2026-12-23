@@ -47,14 +47,23 @@ export const MOBILE_NAV: NavItem[] = [
  */
 export const MY_NAV: NavItem[] = [
   { href: "/my", label: "대시보드", icon: LayoutDashboard },
+  { href: "/my/profile", label: "내 프로필", icon: User },
+  { href: "/my/talents", label: "내 재능 관리", icon: Sparkles },
   { href: "/my/calendar", label: "캘린더", icon: CalendarDays },
-  { href: "/my/talents", label: "나의 재능", icon: Sparkles },
   { href: "/my/trades", label: "거래 관리", icon: ReceiptText },
   { href: "/my/coin", label: "Time Coin", icon: Coins },
-  { href: "/my/stats", label: "성장 통계", icon: ChartNoAxesColumn },
-  { href: "/my/community", label: "커뮤니티 활동", icon: FileText },
+  { href: "/my/stats", label: "활동 통계", icon: ChartNoAxesColumn },
+  { href: "/my/community", label: "내 커뮤니티 활동", icon: FileText },
   { href: "/my/bookmarks", label: "저장한 콘텐츠", icon: Bookmark },
-  { href: "/my/settings", label: "계정 설정", icon: Settings },
+  { href: "/my/settings", label: "설정", icon: Settings },
+];
+
+/** 마이페이지 사이드바 묶음 (PC 워크스페이스) — MY_NAV 의 href 로 나눈다 */
+export const MY_NAV_GROUPS: { title: string; hrefs: string[] }[] = [
+  { title: "워크스페이스", hrefs: ["/my", "/my/profile", "/my/talents", "/my/calendar"] },
+  { title: "거래 · 코인", hrefs: ["/my/trades", "/my/coin", "/my/stats"] },
+  { title: "커뮤니티", hrefs: ["/my/community", "/my/bookmarks"] },
+  { title: "계정", hrefs: ["/my/settings"] },
 ];
 
 /** 푸터 정책·고객지원 링크 */

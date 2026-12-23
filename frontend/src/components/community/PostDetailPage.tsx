@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, BadgeCheck, Bookmark, Eye, FileX2, Flag, Heart, MessageCircle, Pencil, Share2, Trash2 } from "lucide-react";
-import { Avatar, Badge, Button, ConfirmModal, EmptyState, ErrorState, LoadingRegion, RelativeTime, Skeleton } from "@/components/common";
+import { Avatar, Button, ConfirmModal, EmptyState, ErrorState, LoadingRegion, RelativeTime, Skeleton } from "@/components/common";
 import { PostCard } from "@/components/domain";
 import { ApiError } from "@/lib/api/client";
 import { deletePost, getPost, getRelatedPosts } from "@/lib/api/community";
@@ -147,17 +147,18 @@ export function PostDetailPage() {
   };
 
   return (
-    <div className="page-container max-w-3xl">
-      <Link href="/community" className="mb-4 inline-flex items-center gap-1 text-body-sm font-medium text-fg-muted hover:text-fg">
+    <div className="-mt-6 -mb-16 bg-surface pb-16 md:-mt-8 lg:-mt-10">
+    <div className="page-container max-w-3xl pt-8 md:pt-12">
+      <Link href="/community" className="mb-6 inline-flex items-center gap-1 text-body-sm font-medium text-fg-muted hover:text-fg">
         <ArrowLeft size={16} aria-hidden />
         커뮤니티
       </Link>
 
-      <article className="rounded-lg border border-divider bg-surface p-5 md:p-8">
-        <header className="border-b border-divider pb-5">
+      <article>
+        <header className="border-b border-divider pb-6">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <Link href={`/community?category=${p.category}`}>
-              <Badge tone={p.category === "REVIEW" ? "accent" : "neutral"}>{postCategoryLabel(p.category)}</Badge>
+            <Link href={`/community?category=${p.category}`} className="text-body-sm font-bold text-point-strong hover:underline">
+              {postCategoryLabel(p.category)}
             </Link>
             {p.verifiedTrade && (
               <span className="inline-flex items-center gap-1 text-caption font-semibold text-success">
@@ -166,8 +167,8 @@ export function PostDetailPage() {
               </span>
             )}
           </div>
-          <h1 className="text-h2 break-words">{p.title}</h1>
-          <div className="mt-4 flex flex-wrap items-center gap-3">
+          <h1 className="text-[clamp(1.75rem,3.6vw,2.5rem)] leading-[1.25] font-bold tracking-tight wrap-break-word">{p.title}</h1>
+          <div className="mt-6 flex flex-wrap items-center gap-3">
             <Avatar name={p.author.nickname} src={p.author.profileImageUrl ?? undefined} size={40} />
             <div className="flex min-w-0 flex-1 flex-col">
               <strong className="truncate">{p.author.nickname}</strong>
@@ -176,6 +177,16 @@ export function PostDetailPage() {
                 {p.edited && " · 수정됨"}
               </span>
             </div>
+            {!p.isAuthor && (
+              <button
+                type="button"
+                disabled
+                title="팔로우 기능은 준비 중이에요"
+                className="h-8 cursor-not-allowed rounded-full border border-divider px-3 text-caption font-semibold text-fg-disabled"
+              >
+                팔로우 · 준비 중
+              </button>
+            )}
             <span className="inline-flex items-center gap-1 text-body-sm text-fg-muted" aria-label={`조회 ${p.viewCount}회`}>
               <Eye size={16} aria-hidden />
               {p.viewCount}
@@ -184,13 +195,13 @@ export function PostDetailPage() {
         </header>
 
         {/* 본문: 텍스트 노드로만 렌더링 → <script> 등은 글자 그대로 보인다 */}
-        <div className="py-6 text-body-lg leading-relaxed break-words whitespace-pre-wrap">{p.content}</div>
+        <div className="py-8 text-body-lg leading-[1.85] wrap-break-word whitespace-pre-wrap text-fg">{p.content}</div>
 
         {p.images.length > 0 && (
           <div className="mb-6 flex flex-col gap-3">
             {p.images.map((img, i) => (
               // eslint-disable-next-line @next/next/no-img-element
-              <img key={img.id} src={img.url} alt={`첨부 이미지 ${i + 1}`} loading="lazy" className="max-h-[560px] w-full rounded-md bg-gray-100 object-contain" />
+              <img key={img.id} src={img.url} alt={`첨부 이미지 ${i + 1}`} loading="lazy" className="max-h-[560px] w-full rounded-2xl bg-gray-50 object-contain" />
             ))}
           </div>
         )}
@@ -199,7 +210,7 @@ export function PostDetailPage() {
           <ul className="mb-6 flex flex-wrap gap-1.5" aria-label="태그">
             {p.tags.map((t) => (
               <li key={t}>
-                <Link href={`/community?tag=${encodeURIComponent(t)}`} className="rounded-full bg-gray-100 px-3 py-1 text-body-sm text-fg-secondary hover:bg-gray-200 hover:text-fg">
+                <Link href={`/community?tag=${encodeURIComponent(t)}`} className="rounded-full bg-sub-soft px-3 py-1 text-body-sm font-medium text-sub-strong hover:bg-[#d6eefd]">
                   #{t}
                 </Link>
               </li>
@@ -233,7 +244,7 @@ export function PostDetailPage() {
             onClick={() => toggleBookmark(p)}
             className="ml-auto"
           >
-            <Bookmark size={18} className={cx(p.bookmarked && "fill-navy")} />
+            <Bookmark size={18} className={cx(p.bookmarked && "fill-point text-point")} />
           </Button>
           <Button variant="ghost" size="sm" leftIcon={<Share2 size={16} />} onClick={share}>
             공유
@@ -260,7 +271,7 @@ export function PostDetailPage() {
 
       {!!related.data?.length && (
         <section aria-labelledby="related-title" className="mt-10">
-          <h2 id="related-title" className="mb-3 text-h3">
+          <h2 id="related-title" className="mb-4 text-[1.375rem] font-bold tracking-tight">
             관련 글
           </h2>
           <ul className="grid gap-3 md:grid-cols-2">
@@ -284,6 +295,7 @@ export function PostDetailPage() {
         confirmText="삭제"
       />
       <ReportModal target={reportTarget} onClose={() => setReportTarget(null)} />
+    </div>
     </div>
   );
 }

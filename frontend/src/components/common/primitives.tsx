@@ -30,7 +30,7 @@ export function Badge({ tone = "neutral", dot, children, className }: { tone?: B
 }
 
 /* ── Avatar ────────────────────────────────────────────── */
-const AVATAR_BG = ["#2F455B", "#1D2129", "#08708C", "#087F66", "#4E5661"];
+const AVATAR_BG = ["#3A4352", "#17191D", "#2A51CC", "#1C6AA3", "#4B5260"];
 
 /** 프로필 이미지. 이미지가 없으면 닉네임 첫 글자 + 이름 기반 고정 배경색 */
 export function Avatar({ name, src, size = 40, className }: { name: string; src?: string; size?: number; className?: string }) {

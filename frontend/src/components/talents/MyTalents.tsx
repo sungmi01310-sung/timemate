@@ -50,7 +50,7 @@ export function MyTalents() {
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end gap-3">
         <div className="mr-auto">
-          <h1 className="text-h1">내가 나누는 재능</h1>
+          <h1 className="text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">내가 나누는 재능</h1>
           <p className="mt-1 text-body-sm text-fg-muted">등록한 재능을 관리하고 받은 신청을 확인하세요.</p>
         </div>
         <Button href="/my/trades?tab=received" variant="outline" leftIcon={<Inbox size={16} />}>
@@ -107,11 +107,11 @@ export function MyTalents() {
               {shown.map((t) => {
                 const isActive = t.status === "ACTIVE";
                 return (
-                  <li key={t.id} className={cx("flex gap-4 rounded-lg border border-divider bg-surface p-4", !isActive && "bg-surface-muted")}>
+                  <li key={t.id} className={cx("flex gap-4 rounded-2xl border border-divider bg-surface p-4 transition-shadow hover:shadow-[0_6px_24px_rgb(23_25_29/0.06)]", !isActive && "bg-surface-muted")}>
                     <TalentImage
                       src={t.imageUrl}
                       category={t.category}
-                      className={cx("aspect-[16/10] w-24 shrink-0 rounded-md md:w-36", !isActive && "opacity-60 grayscale")}
+                      className={cx("bg-pastel! aspect-[16/10] w-24 shrink-0 rounded-md md:w-36", !isActive && "opacity-60 grayscale")}
                       iconClassName="size-8"
                     />
                     <div className="flex min-w-0 flex-1 flex-col gap-1.5">

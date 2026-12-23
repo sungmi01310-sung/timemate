@@ -1,9 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronRight, Coins } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, Clock3, Coins, Handshake, ShieldCheck } from "lucide-react";
 import { Button, Card, EmptyState, ErrorState, LoadingRegion, Skeleton, Tabs } from "@/components/common";
-import { CoinCard } from "@/components/domain";
 import { walletApi, type StatisticsRange } from "@/lib/api/wallet";
 import { useRefreshable } from "@/lib/useRefreshable";
 import { useMyRealtime } from "@/lib/my/realtime";
@@ -11,6 +10,7 @@ import { useAuthStore } from "@/store/authStore";
 import { useWallet } from "@/store/walletStore";
 import { CoinFlowChart } from "./CoinFlowChart";
 import { LedgerRow } from "./LedgerRow";
+import { WalletHero } from "./WalletHero";
 
 const RANGES: { value: StatisticsRange; label: string }[] = [
   { value: "7d", label: "7일" },
@@ -41,32 +41,33 @@ export function CoinDashboard() {
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h1 className="text-h1">Time Coin</h1>
-        <p className="mt-1 text-body-sm text-fg-muted">재능을 1시간 나누면 1 TC 가 쌓이고, 1 TC 로 다른 회원의 재능을 1시간 이용할 수 있어요.</p>
+        <p className="text-caption font-bold tracking-[0.14em] text-point uppercase">Wallet</p>
+        <h1 className="mt-1 text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">Time Coin</h1>
+        <p className="mt-1.5 text-body-sm text-fg-muted">재능을 1시간 나누면 1 TC 가 쌓이고, 1 TC 로 다른 회원의 재능을 1시간 이용할 수 있어요.</p>
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         {wallet.error ? (
           <Card>
             <ErrorState title="지갑 정보를 불러오지 못했어요" onRetry={() => void wallet.refresh()} />
           </Card>
         ) : (
-          <CoinCard balance={wallet.balance} available={wallet.available} locked={wallet.locked} historyHref="/my/coin/history" loading={!wallet.ready} />
+          <WalletHero balance={wallet.balance} available={wallet.available} locked={wallet.locked} ready={wallet.ready} />
         )}
 
         <Card className="flex flex-col">
-          <h2 className="mb-3 text-h3">요약</h2>
+          <h2 className="mb-3 text-h3">이번 달 요약</h2>
           {summary.loading ? (
             <Skeleton className="h-36 w-full" />
           ) : summary.error || !summary.data ? (
             <ErrorState title="요약을 불러오지 못했어요" onRetry={summary.reload} />
           ) : (
             <dl className="grid flex-1 grid-cols-2 gap-2">
-              <Stat label={`${Number(summary.data.month.slice(5))}월 적립`} value={`+${summary.data.monthEarned} TC`} />
-              <Stat label={`${Number(summary.data.month.slice(5))}월 사용`} value={`${summary.data.monthSpent} TC`} />
-              <Stat label="누적 제공 시간" value={hours(summary.data.providedMinutes)} />
-              <Stat label="누적 이용 시간" value={hours(summary.data.usedMinutes)} />
-              <Stat label="진행 중인 거래" value={`${summary.data.activeTrades}건`} href="/my/trades" wide />
+              <Stat icon={<ArrowDownLeft size={15} />} tone="earn" label={`${Number(summary.data.month.slice(5))}월 적립`} value={`+${summary.data.monthEarned} TC`} />
+              <Stat icon={<ArrowUpRight size={15} />} tone="spend" label={`${Number(summary.data.month.slice(5))}월 사용`} value={`${summary.data.monthSpent} TC`} />
+              <Stat icon={<Handshake size={15} />} label="누적 제공 시간" value={hours(summary.data.providedMinutes)} />
+              <Stat icon={<Clock3 size={15} />} label="누적 이용 시간" value={hours(summary.data.usedMinutes)} />
+              <Stat icon={<ShieldCheck size={15} />} label="진행 중인 거래" value={`${summary.data.activeTrades}건`} href="/my/trades" wide />
             </dl>
           )}
         </Card>
@@ -114,14 +115,21 @@ export function CoinDashboard() {
   );
 }
 
-function Stat({ label, value, href, wide }: { label: string; value: string; href?: string; wide?: boolean }) {
+const STAT_TONE = { earn: "bg-point-soft text-point-strong", spend: "bg-gray-200 text-fg-secondary", plain: "bg-sky-tint text-sub-strong" } as const;
+
+function Stat({ icon, tone = "plain", label, value, href, wide }: { icon: ReactNode; tone?: keyof typeof STAT_TONE; label: string; value: string; href?: string; wide?: boolean }) {
   const body = (
     <>
-      <dt className="text-caption text-fg-muted">{label}</dt>
-      <dd className="mt-0.5 text-[17px] font-bold">{value}</dd>
+      <dt className="flex items-center gap-1.5 text-caption text-fg-muted">
+        <span className={`flex size-6 items-center justify-center rounded-full ${STAT_TONE[tone]}`} aria-hidden>
+          {icon}
+        </span>
+        {label}
+      </dt>
+      <dd className="mt-1.5 text-[1.1875rem] font-bold tracking-tight">{value}</dd>
     </>
   );
-  const cls = `rounded-md bg-surface-muted px-3.5 py-3 ${wide ? "col-span-2" : ""}`;
+  const cls = `rounded-xl bg-gray-100 px-4 py-3.5 ${wide ? "col-span-2" : ""}`;
   return href ? (
     <a href={href} className={`${cls} block transition-colors hover:bg-surface-hover`}>
       {body}

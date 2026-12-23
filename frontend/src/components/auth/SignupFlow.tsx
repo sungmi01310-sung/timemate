@@ -2,16 +2,16 @@
 
 import Link from "next/link";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ChevronDown, Mail, PartyPopper, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Mail } from "lucide-react";
 import { Avatar, Badge, Button, Input, PasswordInput, Textarea } from "@/components/common";
 import { authApi } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 import { validateEmail, validateNickname, validatePassword, validatePasswordConfirm } from "@/lib/auth/policy";
 import { cx } from "@/lib/format";
 import { useAuthStore } from "@/store/authStore";
-import { AuthHeading, CheckboxRow, FormAlert, PasswordChecklist, StepIndicator, useRedirectIfAuthenticated } from "./AuthUI";
+import { AuthHeading, CheckboxRow, FormAlert, PasswordChecklist, useRedirectIfAuthenticated } from "./AuthUI";
 
-const STEPS = ["계정 정보", "기본 프로필", "약관 동의", "가입 완료"];
+const STEPS = ["이메일·비밀번호", "프로필", "약관 동의", "가입 완료"];
 
 type Availability = "idle" | "checking" | "available" | "taken";
 
@@ -180,7 +180,7 @@ export function SignupFlow() {
 
   return (
     <>
-      <StepIndicator steps={STEPS} current={step} />
+      <SignupSteps current={step} />
 
       {step === 0 && (
         <form noValidate onSubmit={goAccountNext} className="flex flex-col gap-5">
@@ -250,7 +250,7 @@ export function SignupFlow() {
           {back}
           <AuthHeading eyebrow="STEP 02" title="기본 프로필을 만들어 주세요" description="다른 메이트에게 보여지는 정보예요." />
 
-          <div className="flex items-center gap-4 rounded-lg bg-bg p-4">
+          <div className="flex items-center gap-4 rounded-md bg-gray-100 p-4">
             <Avatar name={form.nickname.trim() || "T"} size={56} />
             <div className="min-w-0">
               <p className="font-semibold">기본 아바타</p>
@@ -354,7 +354,7 @@ function TermsAgreement({ value, onChange }: { value: FormState; onChange: (patc
 
   return (
     <div className="flex flex-col">
-      <div className="rounded-lg border border-border bg-surface px-4 py-1.5">
+      <div className="rounded-md bg-gray-100 px-4 py-1.5">
         <CheckboxRow id="agree-all" strong checked={all} onChange={(c) => onChange({ agreeTerms: c, agreePrivacy: c, agreeMarketing: c })}>
           전체 동의 (선택 항목 포함)
         </CheckboxRow>
@@ -383,7 +383,7 @@ function TermsAgreement({ value, onChange }: { value: FormState; onChange: (patc
               <span className={t.required ? "font-semibold text-point-strong" : "text-fg-muted"}>[{t.required ? "필수" : "선택"}]</span> {t.label}
             </CheckboxRow>
             {open === t.key && (
-              <div id={`${t.key}-body`} className="mb-3 rounded-md bg-bg p-3.5 text-body-sm text-fg-secondary">
+              <div id={`${t.key}-body`} className="mb-3 rounded-md bg-gray-100 p-3.5 text-body-sm text-fg-secondary">
                 <Badge tone="warning" className="mb-2">
                   임시 문구 · 운영용 약관 확정 전
                 </Badge>
@@ -407,18 +407,19 @@ function SignupComplete({ nickname }: { nickname: string }) {
   const loggedIn = useAuthStore((s) => s.status === "authenticated");
   return (
     <div className="flex flex-col items-center text-center">
-      <StepIndicator steps={STEPS} current={3} />
-      <span className="relative mt-4 mb-6 flex size-24 items-center justify-center rounded-full bg-navy text-point shadow-lg">
-        <PartyPopper size={40} aria-hidden />
-        <span className="absolute -top-1 -right-1 flex size-8 items-center justify-center rounded-full bg-point text-navy">
-          <Sparkles size={16} aria-hidden />
-        </span>
+      <SignupSteps current={3} />
+      <span className="relative mt-6 mb-8 flex size-24 items-center justify-center rounded-full bg-[linear-gradient(140deg,#60b8f2,#3867ed)] text-white intro">
+        <span aria-hidden className="absolute inset-[-10px] rounded-full border border-point/20" />
+        <span aria-hidden className="absolute inset-[-22px] rounded-full border border-point/10" />
+        <Check size={44} strokeWidth={2.5} aria-hidden />
       </span>
-      <p className="mb-2 text-label font-semibold text-point-strong">{nickname}님, 가입을 환영해요</p>
-      <h1 className="text-h1 break-keep">새로운 가능성을 만날 준비가 되었어요!</h1>
+      <p className="mb-3 text-body-sm font-bold text-point">{nickname}님, 가입을 환영해요</p>
+      <h1 className="text-[clamp(1.75rem,2.6vw,2.25rem)] leading-[1.25] font-bold tracking-[-0.035em] break-keep">새로운 가능성을 만날 준비가 되었어요</h1>
       <p className="mt-3 text-body-md text-fg-muted break-keep">TIMEMATE에서 당신의 재능을 나누고 새로운 배움을 시작해 보세요.</p>
 
-      <div className="mt-10 flex w-full flex-col gap-3">
+      <p className="mt-6 w-full rounded-md bg-sky-tint px-4 py-3 text-body-sm text-fg-secondary break-keep">다음 단계에서 <strong className="text-fg">관심 분야</strong>와 <strong className="text-fg">내가 나눌 수 있는 재능</strong>을 골라 두면 맞는 재능을 먼저 보여 드려요.</p>
+
+      <div className="mt-8 flex w-full flex-col gap-3">
         {loggedIn ? (
           <>
             <Button href="/welcome" variant="accent" size="lg" fullWidth>
@@ -440,5 +441,31 @@ function SignupComplete({ nickname }: { nickname: string }) {
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * 회원가입 진행 표시 — 가는 선 위의 번호 (완료한 단계는 체크).
+ * 관심 분야·보유 재능은 가입 직후 /welcome 에서 이어서 입력한다 (완료 화면에서 안내).
+ */
+function SignupSteps({ current }: { current: number }) {
+  return (
+    <ol className="mb-10 grid w-full grid-cols-4 gap-2" aria-label={`회원가입 ${STEPS.length}단계 중 ${current + 1}단계`}>
+      {STEPS.map((label, i) => {
+        const done = i < current;
+        const active = i === current;
+        return (
+          <li key={label} className="flex min-w-0 flex-col gap-2.5 text-left" aria-current={active ? "step" : undefined}>
+            <span className="relative h-0.5 overflow-hidden rounded-full bg-gray-200">
+              <span className={cx("absolute inset-0 origin-left bg-point transition-transform duration-500", done || active ? "scale-x-100" : "scale-x-0")} />
+            </span>
+            <span className={cx("flex items-center gap-1.5 text-caption font-semibold", active ? "text-fg" : done ? "text-point" : "text-fg-disabled")}>
+              <span className="tabular-nums">{done ? <Check size={13} strokeWidth={3} aria-hidden /> : String(i + 1).padStart(2, "0")}</span>
+              <span className="hidden truncate sm:inline">{label}</span>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

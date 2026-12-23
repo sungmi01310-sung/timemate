@@ -108,7 +108,7 @@ export function ChallengeForm() {
               </button>
             </div>
           ) : (
-            <label className="grid h-24 w-40 cursor-pointer place-items-center rounded-md border border-dashed border-border text-caption text-fg-muted hover:border-navy has-focus-visible:ring-2 has-focus-visible:ring-navy">
+            <label className="grid h-24 w-40 cursor-pointer place-items-center rounded-md border border-dashed border-border text-caption text-fg-muted hover:border-point has-focus-visible:ring-2 has-focus-visible:ring-point">
               <span className="flex flex-col items-center gap-1">
                 <ImagePlus size={20} aria-hidden />
                 {uploading ? "올리는 중…" : "이미지 추가"}

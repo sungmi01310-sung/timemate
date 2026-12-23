@@ -77,7 +77,7 @@ export function MobileMenu({
                 <span className="text-body-sm text-white/60">
                   {wallet.ready ? (
                     <>
-                      보유 <b className="text-point">{wallet.balance} TC</b> · 사용 가능 {wallet.available} TC
+                      보유 <b className="text-sub">{wallet.balance} TC</b> · 사용 가능 {wallet.available} TC
                     </>
                   ) : (
                     wallet.error ? "지갑 정보를 불러오지 못했어요" : "지갑 불러오는 중…"

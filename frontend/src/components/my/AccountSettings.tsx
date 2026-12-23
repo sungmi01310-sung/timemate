@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, BellRing, Eye, KeyRound, LogOut, MonitorSmartphone, ShieldCheck, UserRound } from "lucide-react";
+import { AlertTriangle, BellRing, Eye, KeyRound, Link2, LogOut, MonitorSmartphone, ShieldCheck, UserRound } from "lucide-react";
 import { Button, Card, ErrorState, Input, LoadingRegion, Modal, PasswordInput, Skeleton } from "@/components/common";
 import { authApi, memberApi, type MemberSettings, type NotificationPreferences, type ProfileVisibility, type SettingsInput, type WithdrawalPreview } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
@@ -55,9 +55,9 @@ function Section({ id, icon, title, desc, children }: { id?: string; icon: React
   return (
     <Card id={id} className={id ? "scroll-mt-24" : undefined}>
       <div className="mb-4 flex items-start gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-point/15 text-navy">{icon}</span>
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-point-soft text-point-strong">{icon}</span>
         <div>
-          <h2 className="text-h3">{title}</h2>
+          <h2 className="text-[1.125rem] font-bold tracking-tight">{title}</h2>
           {desc && <p className="mt-0.5 text-body-sm text-fg-muted">{desc}</p>}
         </div>
       </div>
@@ -109,7 +109,7 @@ function SettingsBody({ initial, reload }: { initial: MemberSettings; reload: ()
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-h1">계정 설정</h1>
+        <h1 className="text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">계정 설정</h1>
         <p className="mt-1 text-body-sm text-fg-muted">계정 정보와 공개 범위, 로그인 기기를 관리해요.</p>
       </div>
 
@@ -122,6 +122,17 @@ function SettingsBody({ initial, reload }: { initial: MemberSettings; reload: ()
           <></>
         </Section>
       )}
+
+      <Section icon={<Link2 size={18} />} title="소셜 계정 연결" desc="카카오·구글 계정 연결은 준비 중이에요. 지금은 이메일 계정으로만 로그인할 수 있어요.">
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {["카카오", "Google"].map((p) => (
+            <li key={p} className="flex items-center justify-between rounded-xl bg-gray-100 px-4 py-3">
+              <span className="font-semibold">{p}</span>
+              <span className="text-caption font-semibold text-fg-muted">준비 중 · 미연동</span>
+            </li>
+          ))}
+        </ul>
+      </Section>
 
       <Section icon={<Eye size={18} />} title="프로필 공개 범위" desc="재능 화면에 보이는 내 소개를 누구에게 보여 줄지 정해요.">
         <fieldset>

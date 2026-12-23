@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowRight, CalendarPlus, Check, ChevronLeft, ChevronRight, Pencil, Trash2, X } from "lucide-react";
+import { ArrowRight, CalendarPlus, Clock3, Check, ChevronLeft, ChevronRight, Pencil, Trash2, X } from "lucide-react";
 import { Button, Card, ConfirmModal, EmptyState, ErrorState, LoadingRegion, Skeleton, Tabs } from "@/components/common";
 import { calendarApi, type CalendarColorType, type CalendarEvent, type PersonalEventSaved } from "@/lib/api/my";
 import { ApiError } from "@/lib/api/client";
@@ -99,9 +99,12 @@ function CalendarInner({ today }: { today: string }) {
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end gap-3">
         <div className="mr-auto">
-          <h1 className="text-h1">나의 시간, 나의 성장.</h1>
+          <h1 className="text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">나의 시간, 나의 성장.</h1>
           <p className="mt-1 text-body-sm text-fg-muted">재능 교환과 성장 일정을 한눈에 관리해 보세요.</p>
         </div>
+        <Button variant="outline" href="/my/talents" leftIcon={<Clock3 size={16} />} title="재능마다 제공 가능한 요일·시간을 설정해요">
+          제공 가능 시간 설정
+        </Button>
         <Button leftIcon={<CalendarPlus size={16} />} onClick={() => setModal({ editing: null })}>
           일정 추가
         </Button>
@@ -285,7 +288,7 @@ function MonthGrid({
               <span
                 className={cx(
                   "grid size-6 place-items-center rounded-full text-caption font-semibold",
-                  d === today ? "bg-point text-navy" : outside ? "text-fg-disabled" : i % 7 === 0 ? "text-error" : i % 7 === 6 ? "text-info" : "text-fg",
+                  d === today ? "bg-point text-white" : outside ? "text-fg-disabled" : i % 7 === 0 ? "text-error" : i % 7 === 6 ? "text-info" : "text-fg",
                 )}
               >
                 {Number(d.slice(8))}
@@ -347,7 +350,7 @@ function WeekList({ days, today, selected, byDay, onSelect }: { days: string[]; 
               className="flex items-center gap-2 px-3 py-2 text-left hover:bg-surface-hover md:flex-col md:gap-0.5 md:py-3"
             >
               <span className={cx("text-caption font-semibold", i === 0 ? "text-error" : i === 6 ? "text-info" : "text-fg-muted")}>{WEEK[i]}</span>
-              <span className={cx("grid size-8 place-items-center rounded-full text-body-md font-bold", d === today && "bg-point text-navy")}>{Number(d.slice(8))}</span>
+              <span className={cx("grid size-8 place-items-center rounded-full text-body-md font-bold", d === today && "bg-point text-white")}>{Number(d.slice(8))}</span>
               {list.length > 0 && <span className="ml-auto text-caption text-fg-muted md:hidden">{list.length}개</span>}
             </button>
             <ul className="flex flex-col gap-1 px-2 pb-2">

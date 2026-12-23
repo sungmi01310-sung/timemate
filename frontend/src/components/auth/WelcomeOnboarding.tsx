@@ -131,7 +131,7 @@ function OnboardingForm({ member }: { member: Member }) {
           {skills.length > 0 && (
             <ul className="flex flex-wrap gap-2" aria-label="추가한 재능">
               {skills.map((s) => (
-                <li key={s} className="inline-flex h-9 items-center gap-1 rounded-full bg-secondary-soft pr-1 pl-3.5 text-body-sm font-semibold text-secondary">
+                <li key={s} className="inline-flex h-9 items-center gap-1 rounded-full bg-point-soft pr-1 pl-3.5 text-body-sm font-semibold text-point-strong">
                   {s}
                   <button
                     type="button"

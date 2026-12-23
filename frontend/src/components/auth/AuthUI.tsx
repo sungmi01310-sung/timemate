@@ -11,9 +11,9 @@ import { useAuthStore } from "@/store/authStore";
 export function AuthHeading({ eyebrow, title, description }: { eyebrow?: string; title: ReactNode; description?: ReactNode }) {
   return (
     <div className="mb-8">
-      {eyebrow && <p className="mb-2 text-label font-semibold text-point-strong">{eyebrow}</p>}
-      <h1 className="text-h1">{title}</h1>
-      {description && <p className="mt-2 text-body-md text-fg-muted">{description}</p>}
+      {eyebrow && <p className="mb-3 text-body-sm font-bold text-point">{eyebrow}</p>}
+      <h1 className="text-[clamp(1.75rem,2.6vw,2.25rem)] leading-[1.25] font-bold tracking-[-0.035em] break-keep">{title}</h1>
+      {description && <p className="mt-3 text-body-md text-fg-muted break-keep">{description}</p>}
     </div>
   );
 }
@@ -76,8 +76,8 @@ export function CheckboxRow({
           aria-hidden
           className={cx(
             "flex size-[22px] shrink-0 items-center justify-center rounded-[6px] border-2 transition-colors",
-            "peer-focus-visible:shadow-[0_0_0_3px_rgb(29_206_246/0.35)]",
-            checked ? "border-navy bg-navy text-point" : "border-border-strong bg-surface text-transparent",
+            "peer-focus-visible:shadow-[0_0_0_3px_rgb(56_103_237/0.3)]",
+            checked ? "border-point bg-point text-white" : "border-border-strong bg-surface text-transparent",
           )}
         >
           <Check size={14} strokeWidth={3.5} />

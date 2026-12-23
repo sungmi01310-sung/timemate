@@ -1,102 +1,85 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { ArrowDown, ArrowRight, Camera, Clapperboard, Code2, Lock } from "lucide-react";
-import { Button } from "@/components/common";
-import { LogoMark } from "@/components/brand/Logo";
-import { cx } from "@/lib/format";
+import { useRef } from "react";
+import { useParallax } from "@/components/home/motion";
 
-/** '이용 방법 알아보기' → #how 섹션으로 부드럽게 이동 + 키보드 포커스도 함께 이동 */
-function scrollToHow() {
-  const el = document.getElementById("how");
-  if (!el) return;
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-  el.focus({ preventScroll: true });
-}
+/**
+ * SECTION 01. Brand Hero — "당신의 시간이, 누군가의 가능성이 됩니다."
+ * 비대칭으로 어긋난 세 줄의 대형 타이포 + 두 개의 구(나의 시간 · 누군가의 시간)와 그 둘을 잇는 궤도.
+ * 스크롤하면 두 구가 서로를 향해 다가가고 궤도가 돈다(--sy). 장식 그래픽은 aria-hidden.
+ */
+export function AboutHero() {
+  const ref = useRef<HTMLElement>(null);
+  useParallax(ref);
 
-/** 떠 있는 거래 칩 (설명용) */
-function Chip({ icon, label, coin, plus, className }: { icon: ReactNode; label: string; coin: string; plus: boolean; className: string }) {
   return (
-    <div className={cx("absolute flex items-center gap-2.5 rounded-lg border border-divider bg-surface py-2.5 pr-4 pl-2.5 text-body-sm font-bold shadow-md", className)}>
-      <span className={cx("flex size-8 items-center justify-center rounded-sm", plus ? "bg-point-soft text-point-strong" : "bg-sub-soft text-sub-strong")}>{icon}</span>
-      {label}
-      <span className={plus ? "text-success" : "text-sub-strong"}>{coin}</span>
-    </div>
-  );
-}
+    <section
+      ref={ref}
+      aria-labelledby="about-hero-title"
+      className="relative isolate flex min-h-[min(calc(100svh-var(--header-h)),940px)] flex-col overflow-hidden bg-surface md:min-h-[clamp(720px,calc(100svh-var(--header-h)),960px)]"
+    >
+      {/* 배경 빛 */}
+      <div aria-hidden className="absolute top-[-20%] right-[-10%] -z-20 size-[80vw] max-w-[1200px] rounded-full bg-[radial-gradient(circle,rgb(96_184_242/0.2),transparent_62%)]" />
 
-/** 코인 지갑 카드 + 떠 있는 거래 칩 (설명용 예시 — 실제 사용자 데이터 아님) */
-function WalletVisual() {
-  return (
-    <div aria-hidden className="relative mx-auto h-[360px] w-full max-w-[420px] md:h-[420px]">
-      {/* 지갑 카드 */}
-      <div className="absolute top-1/2 left-1/2 w-[270px] -translate-x-1/2 -translate-y-1/2 -rotate-3 overflow-hidden rounded-2xl bg-navy p-6 text-white shadow-lg md:w-[290px]">
-        <span className="absolute -top-8 -right-8 size-32 rounded-full bg-white/[0.06]" />
-        <p className="flex items-center gap-2 text-body-sm font-semibold text-white/75">
-          <span className="inline-flex h-5 w-7 items-center justify-center rounded-[5px] bg-white">
-            <LogoMark size={11} title={null} />
-          </span>
-          내 Time Coin
-        </p>
-        <p className="mt-3 text-[44px] leading-none font-extrabold tracking-[-0.03em] text-point">
-          8<span className="ml-1.5 text-h4 text-white">TC</span>
-        </p>
-        <p className="mt-2 text-body-sm text-white/60">= 8시간의 재능을 이용할 수 있어요</p>
-        <div className="mt-5 flex justify-between border-t border-white/15 pt-4 text-caption font-semibold text-white/70">
-          <span>이번 주 +2 TC</span>
-          <span className="inline-flex items-center gap-1">
-            <Lock size={12} /> 잠금 2 TC
-          </span>
+      {/* 브랜드 오브젝트 */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+        {/* 궤도: 두 구를 잇는 기울어진 타원, 스크롤에 따라 회전 */}
+        {/* 바깥 요소 = 등장 애니메이션, 안쪽 요소 = 스크롤 연동 (transform 이 서로 덮어쓰지 않도록 분리) */}
+        <div className="intro absolute top-[4%] right-[-30%] w-[150vw] max-w-[1500px] [--d:200ms] md:top-[-6%] md:right-[-8%] md:w-[92vw]">
+        <svg
+          viewBox="0 0 1000 1000"
+          className="w-full"
+          style={{ transform: "rotate(calc(-14deg + var(--sy, 0) * 22deg))", transition: "transform 500ms cubic-bezier(0.2,0.7,0.1,1)" }}
+        >
+          <defs>
+            <linearGradient id="about-orbit" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#3867ED" stopOpacity="0.9" />
+              <stop offset="0.5" stopColor="#60B8F2" stopOpacity="0.7" />
+              <stop offset="1" stopColor="#60B8F2" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <ellipse cx="500" cy="500" rx="470" ry="200" fill="none" stroke="url(#about-orbit)" strokeWidth="3" />
+          <ellipse cx="500" cy="500" rx="400" ry="160" fill="none" stroke="#3867ED" strokeOpacity="0.12" strokeWidth="1.5" strokeDasharray="4 10" />
+        </svg>
+        </div>
+
+        {/* 큰 구: 나의 시간 */}
+        <div className="intro absolute top-[6%] right-[-18%] aspect-square w-[78vw] max-w-[560px] [--d:100ms] md:top-[8%] md:right-[6%] md:w-[38vw]">
+          <div className="size-full" style={{ transform: "translate(calc(var(--sy, 0) * 60px), calc(var(--sy, 0) * -90px))" }}>
+          <div className="relative size-full animate-float rounded-full bg-[radial-gradient(circle_at_32%_26%,#ffffff_0%,#d7ecfd_14%,#7cc4f5_40%,#3f72ee_72%,#2847b8_100%)] shadow-[inset_-30px_-44px_90px_rgb(20_40_140/0.4),inset_26px_28px_60px_rgb(255_255_255/0.55),0_60px_120px_-40px_rgb(56_103_237/0.6)]">
+            <div className="absolute top-[12%] left-[20%] h-[20%] w-[32%] -rotate-[24deg] rounded-full bg-white/55 blur-lg" />
+          </div>
+          </div>
+        </div>
+
+        {/* 작은 구: 누군가의 시간 — 스크롤하면 큰 구 쪽으로 다가간다 */}
+        <div className="intro absolute bottom-[30%] left-[58%] aspect-square w-[30vw] max-w-[260px] [--d:300ms] md:bottom-[16%] md:left-[44%] md:w-[17vw]">
+          <div className="size-full" style={{ transform: "translate(calc(var(--sy, 0) * -140px), calc(var(--sy, 0) * 120px))" }}>
+          <div className="size-full animate-float-alt rounded-full bg-[radial-gradient(circle_at_32%_26%,#ffffff_0%,#e3f3fe_20%,#9bd5f8_52%,#5aa9ef_86%,#3d7ee9_100%)] shadow-[inset_-16px_-22px_44px_rgb(20_40_140/0.28),inset_14px_14px_30px_rgb(255_255_255/0.6),0_40px_80px_-30px_rgb(56_103_237/0.5)]" />
+          </div>
         </div>
       </div>
-      <Chip icon={<Clapperboard size={16} />} label="영상 편집" coin="+1 TC" plus className="top-4 left-0 animate-float md:top-6" />
-      <Chip icon={<Code2 size={16} />} label="React 도움" coin="−1 TC" plus={false} className="right-0 bottom-14 animate-float-alt" />
-      <Chip icon={<Camera size={16} />} label="사진 촬영" coin="+2 TC" plus className="bottom-0 left-6 animate-float [animation-delay:600ms]" />
-    </div>
-  );
-}
 
-/** SECTION 01. Hero (화이트 + 네이비 지갑 카드) */
-export function AboutHero() {
-  return (
-    <section aria-labelledby="about-hero-title" className="overflow-hidden border-b border-divider bg-surface">
-      <div className="page-container grid grid-cols-1 items-center gap-10 pt-14 pb-16 md:pt-20 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-10 lg:pt-24 lg:pb-24">
-        <div>
-          <p className="mb-5 text-label tracking-wide text-secondary">시간 기반 재능 교환 플랫폼</p>
-          <h1 id="about-hero-title" className="text-[clamp(2.25rem,5.2vw,3.75rem)] leading-[1.15] font-extrabold tracking-[-0.04em]">
-            당신의 한 시간이{" "}
-            <br />
-            누군가에게{" "}
-            <br />
-            {/* '새로운 가능성이'는 한 줄로 유지, 민트 밑줄은 '새로운 가능성'에만 */}
-            <span className="whitespace-nowrap">
-              <span className="relative">
-                <span className="absolute inset-x-0 bottom-1 h-3 bg-point/60 md:bottom-2 md:h-4" aria-hidden />
-                <span className="relative">새로운 가능성</span>
-              </span>
-              이
-            </span>{" "}
-            됩니다.
-          </h1>
-          <p className="mt-6 text-body-lg font-semibold">돈이 아닌 시간으로 연결되는 새로운 재능 교환 플랫폼, TIMEMATE</p>
-          <p className="mt-2 max-w-lg text-body-lg text-fg-muted">
-            내가 잘하는 것을 나누고, 필요한 것을 배워보세요.
-            <br className="hidden sm:block" /> 서로의 시간이 새로운 가치를 만듭니다.
+      <div className="page-container relative z-10 flex flex-1 flex-col justify-between pt-[64vw] pb-10 md:pt-24 md:pb-14">
+        <h1 id="about-hero-title" className="text-[clamp(2.75rem,8.6vw,8.5rem)] leading-[1.02] font-extrabold tracking-[-0.055em]">
+          <span className="intro block [--d:0ms]">당신의 시간이,</span>
+          <span className="intro block pl-[12vw] [--d:120ms] md:pl-[20vw]">누군가의</span>
+          <span className="intro block pl-[4vw] [--d:240ms] md:pl-[7vw]">
+            <span className="text-brand-gradient">가능성</span>이 됩니다.
+          </span>
+        </h1>
+
+        <div className="intro mt-12 flex flex-col gap-6 [--d:420ms] md:flex-row md:items-end md:justify-between">
+          <p className="max-w-md text-body-lg text-fg-secondary md:text-[18px]">
+            TIMEMATE는 돈이 아닌 시간으로 재능을 나누는 플랫폼입니다. 한 사람의 한 시간이 다른 사람의 배움으로 이어지도록 연결합니다.
           </p>
-          <div className="mt-9 flex flex-col gap-2 sm:flex-row">
-            <Button href="/talents" variant="primary" size="lg" rightIcon={<ArrowRight size={18} />}>
-              재능 찾아보기
-            </Button>
-            <Button variant="secondary" size="lg" rightIcon={<ArrowDown size={18} />} onClick={scrollToHow}>
-              이용 방법 알아보기
-            </Button>
-          </div>
-          <p className="mt-5 text-body-sm font-semibold text-fg-muted">
-            <span className="text-point-strong">1시간 = 1 Time Coin</span> · 현금 결제 없이 시간으로 교환해요
+          <p className="flex items-center gap-3 text-body-sm font-semibold text-fg-muted" aria-hidden>
+            <span className="relative block h-12 w-px overflow-hidden bg-border">
+              <span className="absolute inset-x-0 top-0 h-1/2 animate-[scroll-cue_1.8s_ease-in-out_infinite] bg-point" />
+            </span>
+            스크롤해서 둘러보기
           </p>
         </div>
-        <WalletVisual />
       </div>
     </section>
   );

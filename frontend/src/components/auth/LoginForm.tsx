@@ -55,7 +55,7 @@ export function LoginForm() {
 
   return (
     <>
-      <AuthHeading title="로그인" description="다시 만나서 반가워요. 오늘은 어떤 시간을 나눠 볼까요?" />
+      <AuthHeading eyebrow="Welcome back" title="다시 만나서 반가워요" description="오늘은 어떤 시간을 나눠 볼까요? 이메일로 로그인해 주세요." />
 
       <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
         {formError && <FormAlert>{formError}</FormAlert>}
@@ -103,12 +103,63 @@ export function LoginForm() {
         </p>
       </form>
 
-      <div className="mt-10 flex items-center justify-center gap-2 border-t border-divider pt-8 text-body-md">
+      <SocialLogin />
+
+      <div className="mt-8 flex items-center justify-center gap-2 text-body-md">
         <span className="text-fg-muted">아직 회원이 아니신가요?</span>
         <Link href="/signup" className="font-bold text-fg underline-offset-4 hover:underline">
           회원가입
         </Link>
       </div>
     </>
+  );
+}
+
+/**
+ * 소셜 로그인 영역 — 카카오·구글 OAuth 는 아직 백엔드에 연동되지 않았다.
+ * 실제로 로그인되는 것처럼 보이지 않도록 버튼을 비활성화하고 "준비 중"을 함께 표시한다.
+ * (연동 시: 각 버튼을 백엔드 OAuth 시작 주소로 이동시키면 된다)
+ */
+function SocialLogin() {
+  return (
+    <section aria-labelledby="social-title" className="mt-10">
+      <div className="flex items-center gap-3">
+        <span className="h-px flex-1 bg-divider" aria-hidden />
+        <h2 id="social-title" className="text-caption font-semibold text-fg-muted">
+          간편 로그인
+        </h2>
+        <span className="h-px flex-1 bg-divider" aria-hidden />
+      </div>
+      <div className="mt-5 grid grid-cols-2 gap-2.5">
+        <button
+          type="button"
+          disabled
+          aria-describedby="social-pending"
+          className="flex h-12 cursor-not-allowed items-center justify-center gap-2 rounded-md bg-[#FEE500] text-body-md font-semibold text-[#191919] opacity-45"
+        >
+          <svg viewBox="0 0 24 24" className="size-[18px]" aria-hidden>
+            <path fill="currentColor" d="M12 3.5c-5 0-9 3.1-9 7 0 2.5 1.7 4.7 4.2 6l-.9 3.4c-.1.3.3.6.6.4l4-2.6c.4 0 .7.1 1.1.1 5 0 9-3.1 9-7s-4-7.3-9-7.3Z" />
+          </svg>
+          카카오
+        </button>
+        <button
+          type="button"
+          disabled
+          aria-describedby="social-pending"
+          className="flex h-12 cursor-not-allowed items-center justify-center gap-2 rounded-md border border-border bg-white text-body-md font-semibold text-fg opacity-45"
+        >
+          <svg viewBox="0 0 24 24" className="size-[18px]" aria-hidden>
+            <path fill="#4285F4" d="M22.5 12.3c0-.8-.1-1.5-.2-2.2H12v4.2h5.9a5 5 0 0 1-2.2 3.3v2.7h3.5c2.1-1.9 3.3-4.7 3.3-8Z" />
+            <path fill="#34A853" d="M12 23c3 0 5.5-1 7.2-2.7l-3.5-2.7c-1 .7-2.2 1-3.7 1-2.9 0-5.3-1.9-6.2-4.5H2.2v2.8A11 11 0 0 0 12 23Z" />
+            <path fill="#FBBC05" d="M5.8 14.1a6.6 6.6 0 0 1 0-4.2V7.1H2.2a11 11 0 0 0 0 9.8l3.6-2.8Z" />
+            <path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.1-3.1A11 11 0 0 0 2.2 7.1l3.6 2.8C6.7 7.3 9.1 5.4 12 5.4Z" />
+          </svg>
+          Google
+        </button>
+      </div>
+      <p id="social-pending" className="mt-3 text-center text-caption text-fg-muted">
+        카카오·구글 로그인은 준비 중이에요. 지금은 이메일로 로그인해 주세요.
+      </p>
+    </section>
   );
 }

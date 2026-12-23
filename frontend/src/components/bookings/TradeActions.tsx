@@ -244,19 +244,19 @@ function ConfirmTradeModal({ booking: b, busy, onClose, onConfirm }: { booking: 
     >
       <div className="flex flex-col gap-3 text-body-sm">
         <p className="flex items-start gap-2 text-fg-secondary">
-          <Lock size={16} className="mt-0.5 shrink-0 text-secondary" aria-hidden />
+          <Lock size={16} className="mt-0.5 shrink-0 text-point" aria-hidden />
           <span>
             확정하면 필요한 코인이 바로 사용되지 않고 <b>잠금</b> 상태로 보관돼요. 양쪽이 완료를 확인하면 제공자에게 정산되고, 시작 전에 취소하면 전액 돌려받아요.
           </span>
         </p>
         {wallet.ready ? (
-          <dl className="grid grid-cols-[1fr_auto] gap-y-1.5 rounded-md bg-gray-50 px-4 py-3">
+          <dl className="grid grid-cols-[1fr_auto] gap-y-2 rounded-xl bg-sky-tint px-4 py-3.5">
             <dt className="text-fg-muted">현재 사용 가능</dt>
             <dd className="text-right font-semibold">{wallet.available} TC</dd>
             <dt className="text-fg-muted">필요 코인</dt>
             <dd className="text-right font-semibold">- {need} TC</dd>
-            <dt className="border-t border-divider pt-1.5 text-fg-muted">확정 후 사용 가능</dt>
-            <dd className={cx("border-t border-divider pt-1.5 text-right font-bold", short > 0 && "text-error")}>
+            <dt className="border-t border-point/15 pt-2 font-semibold text-fg">확정 후 사용 가능</dt>
+            <dd className={cx("border-t border-point/15 pt-2 text-right text-body-md font-bold", short > 0 ? "text-error" : "text-point-strong")}>
               {short > 0 ? `${short} TC 부족` : `${wallet.available - need} TC`}
             </dd>
           </dl>
@@ -270,6 +270,7 @@ function ConfirmTradeModal({ booking: b, busy, onClose, onConfirm }: { booking: 
         ) : (
           <p className="text-fg-muted">지갑 정보를 불러오는 중…</p>
         )}
+        <p className="text-caption text-fg-muted">Time Coin 은 현금이 아니에요. 별도 결제(카드·계좌)는 없고 보유한 코인만 잠가요.</p>
         {short > 0 && (
           <p className="flex items-start gap-2 rounded-md bg-error-soft px-3 py-2.5">
             <AlertTriangle size={16} className="mt-0.5 shrink-0 text-error" aria-hidden />

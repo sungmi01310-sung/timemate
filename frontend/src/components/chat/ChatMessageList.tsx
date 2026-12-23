@@ -175,7 +175,7 @@ export function ChatMessageList({
         <button
           type="button"
           onClick={scrollToBottom}
-          className="absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 rounded-full bg-navy px-3.5 py-2 text-caption font-semibold text-white shadow-lg"
+          className="absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 rounded-full bg-point px-3.5 py-2 text-caption font-semibold text-white shadow-lg"
         >
           <ArrowDown size={14} aria-hidden />
           {unseen > 0 ? `새 메시지 ${unseen}개` : "맨 아래로"}

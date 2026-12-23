@@ -89,38 +89,40 @@ export function ChallengeDetailPage() {
   const c: ChallengeDetail = detail.data;
 
   return (
-    <div className="page-container max-w-4xl">
-      <Link href="/community/challenges" className="mb-4 inline-flex items-center gap-1 text-body-sm font-medium text-fg-muted hover:text-fg">
+    <div className="-mt-6 -mb-16 bg-surface pb-16 md:-mt-8 lg:-mt-10">
+    <div className="page-container max-w-6xl pt-8 md:pt-10">
+      <Link href="/community/challenges" className="mb-5 inline-flex items-center gap-1 text-body-sm font-medium text-fg-muted hover:text-fg">
         <ArrowLeft size={16} aria-hidden />
         챌린지 목록
       </Link>
 
-      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <article className="overflow-hidden rounded-lg border border-divider bg-surface">
-            <div className="aspect-[21/9] bg-gray-100">
-              <TalentImage src={c.imageUrl ?? undefined} category={c.category} className="size-full" />
-            </div>
-            <div className="p-5 md:p-8">
+      <div className="mb-8 aspect-[21/9] overflow-hidden rounded-2xl bg-pastel! md:mb-10">
+        <TalentImage src={c.imageUrl ?? undefined} category={c.category} className="size-full bg-pastel!" />
+      </div>
+
+      <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_320px] lg:gap-12">
+        <div className="flex min-w-0 flex-col gap-8">
+          <article>
+            <div>
               <div className="mb-2 flex flex-wrap items-center gap-2">
                 <Badge tone={PHASE_TONE[c.phase]} dot>
                   {PHASE_LABEL[c.phase]}
                 </Badge>
                 {c.isSample && <Badge>예시</Badge>}
-                <span className="text-caption font-semibold text-fg-muted">{categoryLabel(c.category)}</span>
+                <span className="text-caption font-bold text-point-strong">{categoryLabel(c.category)}</span>
               </div>
-              <h1 className="text-h2 break-words">{c.title}</h1>
-              <p className="mt-1 text-caption text-fg-muted">만든 사람 {c.creator.nickname}</p>
+              <h1 className="mt-1 text-[clamp(1.75rem,3.6vw,2.5rem)] leading-[1.2] font-bold tracking-tight wrap-break-word">{c.title}</h1>
+              <p className="mt-2 text-caption text-fg-muted">만든 사람 {c.creator.nickname}</p>
 
-              <dl className="mt-6 grid gap-3 rounded-md bg-gray-50 p-4 text-body-sm sm:grid-cols-2">
+              <dl className="mt-8 grid gap-4 rounded-2xl bg-sky-tint p-5 text-body-sm sm:grid-cols-2">
                 <Info icon={<CalendarDays size={16} />} label="기간" value={`${fmt(c.startDate)} ~ ${fmt(c.endDate)}`} />
                 <Info icon={<Users size={16} />} label="참여" value={`${c.participantCount}명`} />
                 <Info icon={<Flag size={16} />} label="목표" value={`${c.goal} (목표 ${c.targetCount}회)`} />
                 <Info icon={<ListChecks size={16} />} label="인증 방법" value={c.certMethod} />
               </dl>
 
-              <section className="mt-8">
-                <h2 className="mb-2 text-h4">챌린지 소개</h2>
+              <section className="mt-10 border-t border-divider pt-10">
+                <h2 className="mb-3 text-[1.25rem] font-bold tracking-tight">챌린지 소개</h2>
                 <p className="leading-relaxed break-words whitespace-pre-wrap">{c.description}</p>
               </section>
             </div>
@@ -132,7 +134,13 @@ export function ChallengeDetailPage() {
         </div>
 
         <aside className="order-first flex flex-col gap-4 md:order-none md:sticky md:top-[calc(var(--header-h)+24px)] md:self-start">
-          <section className="rounded-lg border border-divider bg-surface p-5" aria-label="참여">
+          <section className="rounded-2xl border border-point/20 bg-surface p-5 shadow-[0_8px_30px_rgb(56_103_237/0.10)]" aria-label="참여">
+            <p className="mb-3 flex items-baseline justify-between text-caption text-fg-muted">
+              <span className="font-semibold">함께하는 메이트</span>
+              <span>
+                <strong className="text-[1.25rem] text-fg">{c.participantCount}</strong>명
+              </span>
+            </p>
             {!loggedIn ? (
               <>
                 <p className="mb-3 text-body-sm text-fg-muted">로그인하면 챌린지에 참여할 수 있어요.</p>
@@ -162,7 +170,7 @@ export function ChallengeDetailPage() {
             ) : c.phase === "ENDED" ? (
               <p className="text-body-sm text-fg-muted">종료된 챌린지예요.</p>
             ) : (
-              <Button variant="accent" fullWidth loading={busy === "join"} disabled={!!busy} onClick={() => void act("join", () => joinChallenge(c.id), "챌린지에 참여했어요.")}>
+              <Button fullWidth loading={busy === "join"} disabled={!!busy} onClick={() => void act("join", () => joinChallenge(c.id), "챌린지에 참여했어요.")}>
                 챌린지 참여하기
               </Button>
             )}
@@ -185,6 +193,7 @@ export function ChallengeDetailPage() {
         }}
       />
     </div>
+    </div>
   );
 }
 
@@ -198,7 +207,7 @@ function Progress({ p }: { p: NonNullable<ChallengeDetail["progress"]> }) {
         <span className="font-semibold">{p.percent}%</span>
       </div>
       <div role="progressbar" aria-label="내 진행률" aria-valuemin={0} aria-valuemax={100} aria-valuenow={p.percent} className="h-2 overflow-hidden rounded-full bg-gray-100">
-        <div className="h-full rounded-full bg-point transition-[width]" style={{ width: `${p.percent}%` }} />
+        <div className="h-full rounded-full bg-tab-active transition-[width]" style={{ width: `${p.percent}%` }} />
       </div>
     </div>
   );
@@ -247,7 +256,7 @@ function CheckInForm({ challengeId, onDone }: { challengeId: number; onDone: () 
   };
 
   return (
-    <form onSubmit={submit} noValidate className="rounded-lg border border-point bg-surface p-5" aria-labelledby="checkin-title">
+    <form onSubmit={submit} noValidate className="rounded-2xl bg-sky-tint p-5 md:p-6" aria-labelledby="checkin-title">
       <h2 id="checkin-title" className="mb-3 inline-flex items-center gap-1.5 text-h4">
         <CheckCircle2 size={18} aria-hidden />
         오늘의 인증
@@ -298,7 +307,7 @@ function CheckInFeed({ challengeId }: { challengeId: number }) {
 
   const items = [...(first.data?.items ?? []), ...more];
   return (
-    <section className="rounded-lg border border-divider bg-surface p-5" aria-labelledby="feed-title">
+    <section className="rounded-2xl bg-gray-50 p-5 md:p-6" aria-labelledby="feed-title">
       <h2 id="feed-title" className="mb-3 text-h4">
         인증 피드 {first.data ? <span className="text-fg-muted">{first.data.total}</span> : null}
       </h2>

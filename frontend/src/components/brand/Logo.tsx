@@ -9,7 +9,7 @@ export const LOGO_MARK_RATIO = 975 / 564;
 
 /**
  * TimeMate 심볼: 두 개의 화살표가 서로 맞물려 순환하는 형태.
- * - 왼쪽(블루) → 오른쪽으로, 오른쪽(틸) → 왼쪽으로 = 서로의 시간을 주고받는 '교환'
+ * - 왼쪽(블루) → 오른쪽으로, 오른쪽(스카이) → 왼쪽으로 = 서로의 시간을 주고받는 '교환'
  * - 끊기지 않고 이어지는 고리 = 사람 사이를 계속 '순환'하는 시간
  *
  * size 는 심볼의 높이(px). 너비는 비율에 맞춰 자동 계산된다.
@@ -32,13 +32,13 @@ export function LogoMark({ size = 32, className, title = "TimeMate" }: { size?: 
     >
       <defs>
         <linearGradient id={left} x1="560" y1="660" x2="960" y2="230" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#0A7CF7" />
-          <stop offset="1" stopColor="#043E9F" />
+          <stop offset="0" stopColor="#4A7BF2" />
+          <stop offset="1" stopColor="#2347C2" />
         </linearGradient>
         <linearGradient id={right} x1="1290" y1="300" x2="830" y2="640" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#05C2B4" />
-          <stop offset="0.45" stopColor="#04B4D8" />
-          <stop offset="1" stopColor="#0A6DE2" />
+          <stop offset="0" stopColor="#8FD6F8" />
+          <stop offset="0.45" stopColor="#60B8F2" />
+          <stop offset="1" stopColor="#3867ED" />
         </linearGradient>
       </defs>
       {/* 왼쪽 화살표 (→) */}

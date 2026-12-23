@@ -11,7 +11,7 @@ import { GroupCard } from "./GroupCard";
 import { useAsync } from "@/lib/useAsync";
 import { useWriteHref } from "./useWriteHref";
 
-const box = "rounded-lg border border-divider bg-surface p-5";
+const box = "rounded-2xl bg-gray-50 p-5";
 
 /**
  * 커뮤니티 우측 영역 — 인기 글 TOP5 · 인기 태그 (+ 9-3/9-4 에서 모집 중 스터디 · 추천 챌린지)
@@ -40,13 +40,13 @@ export function CommunityAside({ extra }: { extra?: React.ReactNode }) {
         !!popular.data?.posts.length && (
           <section className={box} aria-labelledby="popular-title">
             <h2 id="popular-title" className="mb-3 inline-flex items-center gap-1.5 text-h4">
-              <Flame size={18} className="text-error" aria-hidden />
+              <Flame size={18} className="text-point" aria-hidden />
               이번 주 인기 글
             </h2>
             <ol className="flex flex-col gap-2.5">
               {popular.data.posts.map((p, i) => (
                 <li key={p.id} className="flex gap-2.5">
-                  <span className="w-4 shrink-0 text-right font-bold text-fg-muted tabular-nums">{i + 1}</span>
+                  <span className="w-4 shrink-0 text-right font-bold text-point tabular-nums">{i + 1}</span>
                   <Link href={`/community/${p.id}`} className="min-w-0 flex-1 group">
                     <span className="line-clamp-2 text-body-sm font-medium break-words group-hover:underline">{p.title}</span>
                     <span className="text-caption text-fg-muted">
@@ -69,7 +69,7 @@ export function CommunityAside({ extra }: { extra?: React.ReactNode }) {
           <ul className="flex flex-wrap gap-1.5">
             {popular.data.tags.map((t) => (
               <li key={t.name}>
-                <Link href={`/community?tag=${encodeURIComponent(t.name)}`} className="inline-block rounded-full bg-gray-100 px-2.5 py-1 text-body-sm text-fg-secondary hover:bg-gray-200 hover:text-fg">
+                <Link href={`/community?tag=${encodeURIComponent(t.name)}`} className="inline-block rounded-full bg-surface px-2.5 py-1 text-body-sm text-sub-strong hover:bg-sub-soft">
                   #{t.name}
                 </Link>
               </li>

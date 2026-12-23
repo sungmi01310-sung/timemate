@@ -90,48 +90,50 @@ export function GroupDetailPage() {
   const full = g.memberCount >= g.maxMembers;
 
   return (
-    <div className="page-container max-w-4xl">
-      <Link href="/community/groups" className="mb-4 inline-flex items-center gap-1 text-body-sm font-medium text-fg-muted hover:text-fg">
+    <div className="-mt-6 -mb-16 bg-surface pb-16 md:-mt-8 lg:-mt-10">
+    <div className="page-container max-w-6xl pt-8 md:pt-10">
+      <Link href="/community/groups" className="mb-5 inline-flex items-center gap-1 text-body-sm font-medium text-fg-muted hover:text-fg">
         <ArrowLeft size={16} aria-hidden />
         모임 목록
       </Link>
 
-      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_300px]">
-        <article className="min-w-0 overflow-hidden rounded-lg border border-divider bg-surface">
-          <div className="aspect-[21/9] bg-gray-100">
-            <TalentImage src={g.imageUrl ?? undefined} category={g.category} className="size-full" />
-          </div>
-          <div className="p-5 md:p-8">
+      <div className="mb-8 aspect-[21/9] overflow-hidden rounded-2xl bg-pastel! md:mb-10">
+        <TalentImage src={g.imageUrl ?? undefined} category={g.category} className="size-full bg-pastel!" />
+      </div>
+
+      <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_320px] lg:gap-12">
+        <article className="min-w-0">
+          <div>
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <Badge tone={g.status === "RECRUITING" && full ? "warning" : GROUP_STATUS_TONE[g.status]} dot>
                 {g.status === "RECRUITING" && full ? "정원 마감" : GROUP_STATUS_LABEL[g.status]}
               </Badge>
-              <span className="text-caption font-semibold text-fg-muted">{categoryLabel(g.category)}</span>
+              <span className="text-caption font-bold text-point-strong">{categoryLabel(g.category)}</span>
             </div>
-            <h1 className="text-h2 break-words">{g.title}</h1>
-            <p className="mt-2 text-fg-secondary">{g.summary}</p>
+            <h1 className="mt-1 text-[clamp(1.75rem,3.6vw,2.5rem)] leading-[1.2] font-bold tracking-tight wrap-break-word">{g.title}</h1>
+            <p className="mt-3 text-body-md text-fg-secondary">{g.summary}</p>
 
-            <dl className="mt-6 grid gap-3 rounded-md bg-gray-50 p-4 text-body-sm sm:grid-cols-2">
+            <dl className="mt-8 grid gap-4 rounded-2xl bg-sky-tint p-5 text-body-sm sm:grid-cols-2">
               <Info icon={<CalendarDays size={16} />} label="기간" value={`${fmt(g.startDate)} ~ ${fmt(g.endDate)}`} />
               <Info icon={<Clock size={16} />} label="일정" value={g.schedule} />
               <Info icon={g.meetingType === "ONLINE" ? <Monitor size={16} /> : <MapPin size={16} />} label="방식" value={`${MEETING_LABEL[g.meetingType]}${g.location ? ` · ${g.location}` : ""}`} />
               <Info icon={<Users size={16} />} label="모집" value={`${g.memberCount}/${g.maxMembers}명 · ${fmt(g.recruitUntil)} 마감 · ${JOIN_POLICY_LABEL[g.joinPolicy]}`} />
             </dl>
 
-            <section className="mt-8">
-              <h2 className="mb-2 inline-flex items-center gap-1.5 text-h4">
-                <Target size={18} aria-hidden />
+            <section className="mt-10">
+              <h2 className="mb-3 inline-flex items-center gap-1.5 text-[1.25rem] font-bold tracking-tight">
+                <Target size={18} aria-hidden className="text-point" />
                 목표
               </h2>
               <p className="break-words whitespace-pre-wrap">{g.goal}</p>
             </section>
-            <section className="mt-6">
-              <h2 className="mb-2 text-h4">모임 소개</h2>
+            <section className="mt-10 border-t border-divider pt-10">
+              <h2 className="mb-3 text-[1.25rem] font-bold tracking-tight">모임 소개</h2>
               <p className="leading-relaxed break-words whitespace-pre-wrap">{g.description}</p>
             </section>
             {g.target && (
-              <section className="mt-6">
-                <h2 className="mb-2 text-h4">이런 분께 추천해요</h2>
+              <section className="mt-10">
+                <h2 className="mb-3 text-[1.25rem] font-bold tracking-tight">이런 분께 추천해요</h2>
                 <p className="break-words whitespace-pre-wrap">{g.target}</p>
               </section>
             )}
@@ -140,7 +142,15 @@ export function GroupDetailPage() {
 
         <aside className="flex flex-col gap-4 md:sticky md:top-[calc(var(--header-h)+24px)] md:self-start">
           {/* ── 참여 영역 ── */}
-          <section className="rounded-lg border border-divider bg-surface p-5" aria-label="참여">
+          <section className="rounded-2xl border border-point/20 bg-surface p-5 shadow-[0_8px_30px_rgb(56_103_237/0.10)]" aria-label="참여">
+            <p className="mb-1 text-caption font-semibold text-fg-muted">모집 현황</p>
+            <p className="mb-2 text-[1.5rem] leading-none font-bold tracking-tight">
+              {g.memberCount}
+              <span className="text-body-md font-semibold text-fg-muted"> / {g.maxMembers}명</span>
+            </p>
+            <span className="mb-4 block h-1.5 overflow-hidden rounded-full bg-gray-100" aria-hidden>
+              <span className={full ? "block h-full bg-gray-400" : "block h-full bg-point"} style={{ width: `${Math.min(100, Math.round((g.memberCount / Math.max(1, g.maxMembers)) * 100))}%` }} />
+            </span>
             <ActionArea
               g={g}
               loggedIn={loggedIn}
@@ -154,7 +164,7 @@ export function GroupDetailPage() {
 
           {/* ── 모임장: 신청자 관리 ── */}
           {g.isOwner && g.applicants.length > 0 && (
-            <section className="rounded-lg border border-divider bg-surface p-5" aria-labelledby="applicants-title">
+            <section className="rounded-2xl bg-gray-50 p-5" aria-labelledby="applicants-title">
               <h2 id="applicants-title" className="mb-3 text-h4">
                 승인 대기 {g.applicants.length}명
               </h2>
@@ -166,7 +176,7 @@ export function GroupDetailPage() {
                       <strong className="min-w-0 flex-1 truncate text-body-sm">{a.nickname}</strong>
                       <RelativeTime iso={a.appliedAt} className="text-caption text-fg-muted" />
                     </div>
-                    {a.message && <p className="rounded-sm bg-gray-50 px-2.5 py-1.5 text-body-sm break-words">{a.message}</p>}
+                    {a.message && <p className="rounded-sm bg-surface px-2.5 py-1.5 text-body-sm break-words">{a.message}</p>}
                     <div className="flex gap-1.5">
                       <Button size="sm" fullWidth loading={busy === `ok${a.id}`} disabled={!!busy || full} onClick={() => void act(`ok${a.id}`, () => approveMember(g.id, a.id))}>
                         수락
@@ -183,7 +193,7 @@ export function GroupDetailPage() {
           )}
 
           {/* ── 멤버 ── */}
-          <section className="rounded-lg border border-divider bg-surface p-5" aria-labelledby="members-title">
+          <section className="rounded-2xl bg-gray-50 p-5" aria-labelledby="members-title">
             <h2 id="members-title" className="mb-3 text-h4">
               참여 멤버 {g.memberCount}명
             </h2>
@@ -247,6 +257,7 @@ export function GroupDetailPage() {
           setConfirm(null);
         }}
       />
+    </div>
     </div>
   );
 }
@@ -344,7 +355,7 @@ function ActionArea({
   if (g.myStatus === "REJECTED") return <p className="text-body-sm text-fg-muted">이 모임의 참여 신청이 거절되었어요.</p>;
   return (
     <div className="flex flex-col gap-2">
-      <Button variant="accent" fullWidth onClick={onApply} loading={busy === "join"} disabled={!g.recruiting || !!busy}>
+      <Button fullWidth onClick={onApply} loading={busy === "join"} disabled={!g.recruiting || !!busy}>
         {g.joinPolicy === "INSTANT" ? "바로 참여하기" : "참여 신청하기"}
       </Button>
       {!g.recruiting && (

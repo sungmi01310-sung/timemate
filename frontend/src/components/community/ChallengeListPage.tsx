@@ -8,6 +8,7 @@ import { getChallenges } from "@/lib/community/challenges";
 import { useAsync } from "@/lib/useAsync";
 import { CATEGORIES, type CategoryId } from "@/types";
 import { useAuthStore } from "@/store/authStore";
+import { ListHero, chipActive } from "./ListHero";
 import { ChallengeCard } from "./ChallengeCard";
 
 const STATUS_TABS = [
@@ -48,23 +49,27 @@ export function ChallengeListPage() {
   const createHref = loggedIn ? "/community/challenges/new" : `/login?next=${encodeURIComponent("/community/challenges/new")}`;
 
   return (
-    <div className="page-container">
-      <section className="mb-6 rounded-xl bg-point-soft px-6 py-8 md:mb-8 md:px-10 md:py-10">
-        <h1 className="text-h1 text-balance">작은 실천이 만드는 큰 변화.</h1>
-        <p className="mt-2 text-fg-secondary text-pretty">매일의 성장을 기록하고 메이트들과 함께 목표를 달성해 보세요.</p>
-        <Button href={createHref} className="mt-5" leftIcon={<Plus size={18} />}>
-          챌린지 만들기
-        </Button>
-      </section>
+    <div className="-mt-6 -mb-16 bg-surface pb-16 md:-mt-8 lg:-mt-10">
+      <ListHero
+        eyebrow="Growth Challenge"
+        title="작은 실천이 만드는 큰 변화."
+        desc="매일의 성장을 기록하고 메이트들과 함께 목표를 달성해 보세요."
+        action={
+          <Button href={createHref} leftIcon={<Plus size={18} />}>
+            챌린지 만들기
+          </Button>
+        }
+      />
 
-      <div className="mb-4 flex flex-col gap-3">
+      <div className="page-container pt-8 md:pt-10">
+      <div className="mb-8 flex flex-col gap-4">
         <Tabs<StatusTab> variant="pill" ariaLabel="챌린지 상태" items={STATUS_TABS.map((t) => ({ value: t.value, label: t.label }))} value={query.status} onChange={(status) => update({ status })} />
         <nav aria-label="챌린지 카테고리" className="-mx-(--gutter) flex gap-2 overflow-x-auto px-(--gutter) pb-1 [scrollbar-width:none]">
-          <Chip selected={!query.category} onClick={() => update({ category: null })}>
+          <Chip selected={!query.category} className={chipActive(!query.category)} onClick={() => update({ category: null })}>
             전체
           </Chip>
           {CATEGORIES.map((c) => (
-            <Chip key={c.id} selected={query.category === c.id} onClick={() => update({ category: c.id })}>
+            <Chip key={c.id} selected={query.category === c.id} className={chipActive(query.category === c.id)} onClick={() => update({ category: c.id })}>
               {c.label}
             </Chip>
           ))}
@@ -75,21 +80,21 @@ export function ChallengeListPage() {
         <LoadingRegion label="챌린지를 불러오는 중">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 6 }, (_, i) => (
-              <Skeleton key={i} className="h-72 rounded-lg" />
+              <Skeleton key={i} className="h-72 rounded-2xl" />
             ))}
           </div>
         </LoadingRegion>
       ) : list.error ? (
-        <div className="rounded-lg border border-divider bg-surface">
+        <div className="rounded-2xl bg-gray-50">
           <ErrorState title="챌린지를 불러오지 못했어요" onRetry={list.reload} />
         </div>
       ) : !list.data?.items.length ? (
-        <div className="rounded-lg border border-divider bg-surface">
+        <div className="rounded-2xl bg-gray-50">
           <EmptyState icon={<Flag size={24} />} title="조건에 맞는 챌린지가 없어요" description="직접 챌린지를 만들어 메이트와 함께해 보세요." action={<Button href={createHref}>챌린지 만들기</Button>} />
         </div>
       ) : (
         <>
-          <ul className="grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3">
+          <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {list.data.items.map((c) => (
               <li key={c.id}>
                 <ChallengeCard c={c} />
@@ -99,6 +104,7 @@ export function ChallengeListPage() {
           <Pagination className="mt-8" page={list.data.page} totalPages={list.data.totalPages} onChange={(page) => update({ page })} />
         </>
       )}
+      </div>
     </div>
   );
 }

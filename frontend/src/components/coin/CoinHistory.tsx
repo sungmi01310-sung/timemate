@@ -3,10 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, Coins } from "lucide-react";
-import { Button, Card, Chip, EmptyState, ErrorState, Input, LoadingRegion, Pagination, Skeleton } from "@/components/common";
+import { Button, Card, EmptyState, ErrorState, Input, LoadingRegion, Pagination, Skeleton } from "@/components/common";
 import { ApiError } from "@/lib/api/client";
 import { LEDGER_FILTERS, walletApi, type LedgerFilter } from "@/lib/api/wallet";
 import { useAsync } from "@/lib/useAsync";
+import { cx } from "@/lib/format";
 import { LedgerRow } from "./LedgerRow";
 
 const PAGE_SIZE = 20;
@@ -37,21 +38,27 @@ export function CoinHistory() {
         <ChevronLeft size={16} aria-hidden />
         Time Coin
       </Link>
-      <h1 className="mb-5 text-h1">코인 내역</h1>
+      <h1 className="text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">코인 내역</h1>
+      <p className="mt-1.5 mb-6 text-body-sm text-fg-muted">적립·사용·LOCK·반환 기록을 서버 원장 그대로 보여줘요. 각 줄의 잔액은 그 시점의 사용 가능·잠금 코인이에요.</p>
 
       <Card className="mb-4 flex flex-col gap-3">
         <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]" role="group" aria-label="내역 유형">
           {LEDGER_FILTERS.map((f) => (
-            <Chip
+            <button
+              type="button"
               key={f.value || "all"}
-              selected={type === f.value}
+              aria-pressed={type === f.value}
               onClick={() => {
                 setType(f.value);
                 setPage(1);
               }}
+              className={cx(
+                "h-9 shrink-0 rounded-full px-4 text-body-sm font-semibold transition-colors",
+                type === f.value ? "bg-tab-active text-white" : "bg-gray-100 text-fg-secondary hover:bg-gray-200",
+              )}
             >
               {f.label}
-            </Chip>
+            </button>
           ))}
         </div>
         <div className="flex flex-wrap items-end gap-2">
@@ -107,7 +114,7 @@ export function CoinHistory() {
           )
         ) : (
           <>
-            <p className="text-caption text-fg-muted">총 {list.data.total}건</p>
+            <p className="text-caption font-semibold text-fg-secondary">총 {list.data.total}건</p>
             <ul className="divide-y divide-divider">
               {list.data.items.map((e) => (
                 <LedgerRow key={e.id} entry={e} />

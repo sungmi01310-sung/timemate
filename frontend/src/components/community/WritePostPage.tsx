@@ -10,10 +10,13 @@ import { PostForm } from "./PostForm";
 
 export function WritePostPage() {
   return (
-    <div className="page-container max-w-3xl">
-      <h1 className="text-h1">어떤 이야기를 나누고 싶으신가요?</h1>
-      <p className="mt-1.5 mb-6 text-fg-muted md:mb-8">배움과 경험을 나누면 메이트들에게 큰 힘이 돼요.</p>
-      <PostForm />
+    <div className="-mt-6 -mb-16 bg-surface pb-16 md:-mt-8 lg:-mt-10">
+      <div className="page-container max-w-3xl pt-8 md:pt-12">
+        <p className="text-caption font-bold tracking-[0.16em] text-point uppercase">New Story</p>
+        <h1 className="mt-2 text-[clamp(1.75rem,3.6vw,2.5rem)] leading-tight font-bold tracking-tight">어떤 이야기를 나누고 싶으신가요?</h1>
+        <p className="mt-2 mb-8 text-fg-muted md:mb-10">배움과 경험을 나누면 메이트들에게 큰 힘이 돼요.</p>
+        <PostForm />
+      </div>
     </div>
   );
 }
@@ -26,8 +29,9 @@ export function EditPostPage() {
   const status = post.error instanceof ApiError ? post.error.status : 0;
 
   return (
-    <div className="page-container max-w-3xl">
-      <h1 className="mb-6 text-h1 md:mb-8">게시글 수정</h1>
+    <div className="-mt-6 -mb-16 bg-surface pb-16 md:-mt-8 lg:-mt-10">
+    <div className="page-container max-w-3xl pt-8 md:pt-12">
+      <h1 className="mb-8 text-[clamp(1.75rem,3.6vw,2.5rem)] leading-tight font-bold tracking-tight md:mb-10">게시글 수정</h1>
       {post.loading ? (
         <LoadingRegion label="게시글을 불러오는 중">
           <Skeleton className="h-96 rounded-lg" />
@@ -35,7 +39,7 @@ export function EditPostPage() {
       ) : post.data ? (
         <PostForm initial={post.data} />
       ) : (
-        <div className="rounded-lg border border-divider bg-surface">
+        <div className="rounded-2xl bg-gray-50">
           {[403, 404, 410].includes(status) ? (
             <EmptyState
               icon={<FileX2 size={24} />}
@@ -47,6 +51,7 @@ export function EditPostPage() {
           )}
         </div>
       )}
+    </div>
     </div>
   );
 }

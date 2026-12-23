@@ -59,12 +59,12 @@ const userById = (id: string) => mockUsers.find((u) => u.id === id)!;
 
 /* ── 문서용 데이터 ───────────────────────────────────────── */
 const BRAND = [
-  { name: "Main", hex: "#1D2129", cls: "bg-navy", token: "navy / primary", use: "헤더, 기본 버튼, 주요 텍스트" },
-  { name: "Point", hex: "#34F5C6", cls: "bg-point", token: "point / accent", use: "핵심 CTA, 코인 수치" },
-  { name: "Sub Point", hex: "#1DCEF6", cls: "bg-sub", token: "sub", use: "포커스 링, 보조 강조" },
-  { name: "Secondary", hex: "#2F455B", cls: "bg-secondary", token: "secondary", use: "강조 카드 보조 영역" },
-  { name: "White", hex: "#FFFFFF", cls: "bg-surface", token: "surface", use: "카드, 입력창 배경" },
-  { name: "Gray", hex: "#F5F6F8", cls: "bg-bg", token: "bg", use: "페이지 배경" },
+  { name: "Primary", hex: "#3867ED", cls: "bg-point", token: "brand / point / accent", use: "핵심 CTA, 링크 강조, 활성 상태" },
+  { name: "Secondary", hex: "#60B8F2", cls: "bg-sub", token: "brand-light / sub", use: "어두운 면 위 강조, 보조 그래픽" },
+  { name: "Text", hex: "#17191D", cls: "bg-navy", token: "ink / navy / fg", use: "본문, 기본 버튼" },
+  { name: "Background", hex: "#FFFFFF", cls: "bg-surface", token: "surface", use: "메인 페이지, 카드, 입력창" },
+  { name: "Sub Background", hex: "#F4F5F7", cls: "bg-bg", token: "bg", use: "서비스 화면 배경" },
+  { name: "Border", hex: "#E5E7EB", cls: "bg-gray-300", token: "border", use: "구분선, 입력창 테두리" },
 ];
 
 const SEMANTIC: { group: string; items: { cls: string; label: string; text?: boolean }[] }[] = [

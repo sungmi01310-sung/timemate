@@ -11,6 +11,7 @@ import { readSearchParam } from "@/lib/auth/policy";
 import { useRefreshable } from "@/lib/useRefreshable";
 import { useMyRealtime } from "@/lib/my/realtime";
 import { useNow } from "@/lib/useNow";
+import { cx } from "@/lib/format";
 import { TradeActions } from "./TradeActions";
 import { ChatLinkButton } from "@/components/chat/ChatLinkButton";
 
@@ -60,8 +61,8 @@ export function BookingManager() {
 
   return (
     <div>
-      <h1 className="text-h1">거래 관리</h1>
-      <p className="mt-1 mb-5 text-body-sm text-fg-muted">수락된 신청을 확정하면 코인이 잠기고, 약속한 시간이 지나 양쪽이 완료를 확인하면 정산돼요.</p>
+      <h1 className="text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">거래 관리</h1>
+      <p className="mt-1.5 mb-6 text-body-sm text-fg-muted">수락된 신청을 확정하면 코인이 잠기고, 약속한 시간이 지나 양쪽이 완료를 확인하면 정산돼요.</p>
 
       <Tabs<Tab> ariaLabel="거래 구분" value={tab} onChange={changeTab} items={TABS.map(({ value, label }) => ({ value, label }))} className="mb-4" />
 
@@ -117,8 +118,8 @@ function BookingCard({ booking: b, onChanged }: { booking: Booking; onChanged: (
   const myDone = b.role === "PROVIDER" ? b.providerCompletedAt : b.requesterCompletedAt;
   const coinNote = b.settlement ? " · 정산 완료" : b.coinLock?.status === "LOCKED" ? " · 잠금 중" : b.coinLock?.status === "RELEASED" ? " · 반환됨" : "";
   return (
-    <article className="flex flex-col gap-3 rounded-lg border border-divider bg-surface p-4 md:flex-row md:p-5">
-      <TalentImage src={b.talent.imageUrl ?? undefined} category={b.talent.category} className="aspect-[16/10] w-full shrink-0 rounded-md md:w-36" />
+    <article className="flex flex-col gap-4 rounded-xl border border-divider bg-surface p-4 transition-shadow hover:shadow-[0_6px_24px_rgb(23_25_29/0.06)] md:flex-row md:p-5">
+      <TalentImage src={b.talent.imageUrl ?? undefined} category={b.talent.category} className="bg-pastel! aspect-[16/10] w-full shrink-0 rounded-md md:w-36" />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={meta.tone}>{meta.label}</Badge>
@@ -139,7 +140,7 @@ function BookingCard({ booking: b, onChanged }: { booking: Booking; onChanged: (
             {b.meetingType === "OFFLINE" ? <MapPin size={13} /> : <Monitor size={13} />}
             {b.meetingType === "OFFLINE" ? `오프라인 · ${b.location ?? ""}` : "온라인"}
           </span>
-          <span className="inline-flex items-center gap-1">
+          <span className={cx("inline-flex items-center gap-1 rounded-sm px-1.5 font-semibold", b.coinLock?.status === "LOCKED" ? "bg-point-soft text-point-strong" : "bg-gray-100 text-fg-secondary")}>
             {b.coinLock?.status === "LOCKED" && <Lock size={13} aria-hidden />}
             {b.requiredTimeCoin} TC{coinNote}
           </span>

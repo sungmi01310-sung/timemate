@@ -17,7 +17,7 @@ export interface CoinCardProps {
 }
 
 /**
- * Time Coin 요약 카드 (다크 네이비 강조 카드).
+ * Time Coin 요약 카드 (잉크 강조 카드, 수치는 스카이).
  * 숫자 계산은 하지 않고 받은 값만 보여준다 → 계산·정산은 백엔드 책임.
  */
 export function CoinCard({ balance, available, locked, historyHref = "/my/coin", variant = "full", loading }: CoinCardProps) {
@@ -29,7 +29,7 @@ export function CoinCard({ balance, available, locked, historyHref = "/my/coin",
           보유 Time Coin
         </span>
         {historyHref && (
-          <Link href={historyHref} className="inline-flex items-center rounded-sm text-body-sm font-semibold text-white/70 transition-colors hover:text-point">
+          <Link href={historyHref} className="inline-flex items-center rounded-sm text-body-sm font-semibold text-white/70 transition-colors hover:text-sub">
             코인 내역
             <ChevronRight size={16} />
           </Link>
@@ -43,7 +43,7 @@ export function CoinCard({ balance, available, locked, historyHref = "/my/coin",
         </>
       ) : (
         <>
-          <p className={cx("mt-3 leading-[1.1] font-extrabold tracking-[-0.02em] text-point", variant === "compact" ? "text-[32px]" : "text-[40px]")}>
+          <p className={cx("mt-3 leading-[1.1] font-extrabold tracking-[-0.02em] text-sub", variant === "compact" ? "text-[32px]" : "text-[40px]")}>
             {balance.toLocaleString("ko-KR")}
             <span className="ml-1.5 text-[18px] font-bold text-white">TC</span>
           </p>
@@ -52,11 +52,11 @@ export function CoinCard({ balance, available, locked, historyHref = "/my/coin",
       )}
 
       <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-md bg-white/10">
-        <div className="bg-secondary px-3.5 py-3">
+        <div className="bg-white/[0.06] px-3.5 py-3">
           <dt className="text-caption text-white/60">사용 가능</dt>
           <dd className="mt-1 text-[17px] font-bold text-sub">{loading ? "–" : `${available} TC`}</dd>
         </div>
-        <div className="bg-secondary px-3.5 py-3">
+        <div className="bg-white/[0.06] px-3.5 py-3">
           <dt className="inline-flex items-center gap-1 text-caption text-white/60">
             <Lock size={12} aria-hidden />
             잠금

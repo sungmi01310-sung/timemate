@@ -8,7 +8,7 @@ import { kstNowIso } from "@/lib/chat/format";
 import { CHAT_PAGE_SIZE, SEND_TIMEOUT_MS, TYPING_EXPIRE_MS } from "@/lib/chat/policy";
 import type { ChatAck, ChatErrorCode, ChatJoinedEvent, ChatMessage, ChatRoomDetail, ChatRoomFilter, ChatRoomSummary, UiMessage } from "@/lib/chat/types";
 import { refreshWallet } from "./walletStore";
-import { useAuthStore } from "./authStore";
+import { expireSession, useAuthStore } from "./authStore";
 
 /**
  * 채팅 상태 (Zustand)
@@ -139,7 +139,7 @@ async function recoverAuth(socket: ChatSocket) {
     if (await refreshSession()) socket.connect();
     else {
       set({ connection: "idle" });
-      useAuthStore.getState().clear();
+      expireSession();
     }
   } finally {
     refreshingAuth = false;

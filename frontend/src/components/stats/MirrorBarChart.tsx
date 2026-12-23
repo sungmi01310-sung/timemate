@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
  * - 색: dataviz 기본 검증 팔레트 slot1(파랑)·slot2(주황) — 색약 대비 검증된 쌍. 범례 + 표 보기로 색에만 의존하지 않는다
  * - 서버가 집계한 값만 그린다. 값을 만들어 넣지 않는다.
  */
-export const UP_COLOR = "#257de0";
+export const UP_COLOR = "#3867ed";
 export const DOWN_COLOR = "#f47230";
 const H = 220;
 const PAD = { top: 16, right: 8, bottom: 26, left: 48 };

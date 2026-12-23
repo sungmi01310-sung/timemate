@@ -1,6 +1,12 @@
 /*
  * ─────────────────────────────────────────────────────────────
- *  TimeMate Design System (Tailwind CSS v4)
+ *  TimeMate Design System (Tailwind CSS v4) — 2026.12 블루 리뉴얼
+ *
+ *  컬러 원칙
+ *    - 화이트 중심. 블루 그라데이션은 메인 비주얼·핵심 브랜드 요소에만
+ *    - Primary #3867ED · Secondary #60B8F2 · Text #17191D · Sub BG #F4F5F7 · Border #E5E7EB
+ *    - 예전 토큰 이름(navy / point / sub)은 그대로 두고 값만 새 팔레트로 바꿨다
+ *      → 기존 화면이 깨지지 않고 한 번에 새 색으로 바뀐다. (navy = 잉크, point = 블루, sub = 스카이)
  *
  *  @theme 안의 변수는 Tailwind 유틸리티 클래스로 자동 변환된다.
  *    --color-navy        →  bg-navy, text-navy, border-navy …
@@ -19,57 +25,61 @@
     "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 
   /* ── Brand ────────────────────────────── */
-  --color-navy: #1d2129;            /* Main */
-  --color-navy-hover: #2a303b;
-  --color-navy-active: #13161c;
-  --color-secondary: #2f455b;       /* Secondary */
-  --color-secondary-hover: #385169;
-  --color-secondary-soft: #e8edf2;
-  --color-point: #34f5c6;           /* Point (CTA·핵심 강조에만) */
-  --color-point-hover: #22e6b6;
-  --color-point-active: #15cfa2;
-  --color-point-soft: #e6fdf7;
-  --color-point-strong: #087f66;    /* 흰 배경 위 민트 계열 텍스트 (명도 대비 AA) */
-  --color-sub: #1dcef6;             /* Sub Point (보조 강조·포커스) */
-  --color-sub-soft: #e5f8fe;
-  --color-sub-strong: #08708c;
+  --color-brand: #3867ed;           /* Primary */
+  --color-brand-light: #60b8f2;     /* Secondary (스카이) */
+  --color-ink: #17191d;             /* Text */
+
+  --color-navy: #17191d;            /* 잉크: 기본 버튼·강조 면 (예전 Main 토큰 이름 유지) */
+  --color-navy-hover: #2a2e35;
+  --color-navy-active: #0d0f12;
+  --color-secondary: #3a4352;       /* 슬레이트: 보조 텍스트·아이콘 */
+  --color-secondary-hover: #475163;
+  --color-secondary-soft: #eef1f5;
+  --color-point: #3867ed;           /* 블루 (예전 Point 토큰 이름 유지) — CTA·핵심 강조 */
+  --color-point-hover: #2f5bdc;
+  --color-point-active: #284ec2;
+  --color-point-soft: #edf2fe;
+  --color-point-strong: #2a51cc;    /* 흰 배경 위 블루 텍스트 (명도 대비 AA 6.4:1) */
+  --color-sub: #60b8f2;             /* 스카이: 어두운 면 위 강조·보조 그래픽 */
+  --color-sub-soft: #eaf6fe;
+  --color-sub-strong: #1c6aa3;      /* 흰 배경 위 스카이 계열 텍스트 (AA) */
 
   /* ── Semantic: 역할 이름 (컴포넌트에서는 이쪽을 우선 사용) ── */
   --color-primary: var(--color-navy);
   --color-accent: var(--color-point);
 
-  --color-bg: #f5f6f8;              /* Gray: 페이지 배경 */
-  --color-surface: #ffffff;         /* 카드·입력창 배경 */
-  --color-surface-muted: #f9fafb;
-  --color-surface-hover: #f2f4f6;
+  --color-bg: #f4f5f7;              /* Sub Background: 서비스 화면 배경 */
+  --color-surface: #ffffff;         /* Background: 카드·입력창·메인 페이지 */
+  --color-surface-muted: #f8f9fa;
+  --color-surface-hover: #f1f3f5;
 
-  --color-fg: #1d2129;              /* Text Primary */
-  --color-fg-secondary: #4e5661;    /* Text Secondary */
-  --color-fg-muted: #6b7480;        /* Text Muted (흰 배경 대비 4.8:1) */
-  --color-fg-disabled: #a2a8b1;
+  --color-fg: #17191d;              /* Text */
+  --color-fg-secondary: #4b5260;
+  --color-fg-muted: #6b7280;        /* 흰 배경 대비 4.8:1 */
+  --color-fg-disabled: #a3a9b3;
 
-  --color-border: #dfe2e6;
-  --color-border-strong: #c4c9d0;
+  --color-border: #e5e7eb;
+  --color-border-strong: #cdd1d7;
   --color-divider: #eceef1;
 
-  --color-success: #087f66;
-  --color-success-soft: #e6f7f2;
+  --color-success: #1a7f4b;
+  --color-success-soft: #e8f5ee;
   --color-warning: #a35f00;
   --color-warning-soft: #fff4e0;
   --color-error: #d93d42;
   --color-error-soft: #fdecec;
-  --color-info: #08708c;
-  --color-info-soft: #e5f8fe;
+  --color-info: #1c6aa3;
+  --color-info-soft: #eaf6fe;
 
   /* 중립 회색 스케일 (Tailwind 기본 gray 대체) */
   --color-gray-50: #f9fafb;
-  --color-gray-100: #f5f6f8;
+  --color-gray-100: #f4f5f7;
   --color-gray-200: #eceef1;
-  --color-gray-300: #dfe2e6;
-  --color-gray-400: #c4c9d0;
-  --color-gray-500: #a2a8b1;
-  --color-gray-600: #6b7480;
-  --color-gray-700: #4e5661;
+  --color-gray-300: #e5e7eb;
+  --color-gray-400: #cdd1d7;
+  --color-gray-500: #a3a9b3;
+  --color-gray-600: #6b7280;
+  --color-gray-700: #4b5260;
 
   /* ── Typography ───────────────────────── */
   /* 크기는 :root 변수(--fs-*)를 참조 → 모바일에서 자동 축소 */
@@ -112,18 +122,20 @@
   --text-label--line-height: 1.4;
   --text-label--font-weight: 600;
 
-  /* ── Radius ───────────────────────────── */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
-  --radius-2xl: 24px;
+  /* ── Radius (과하지 않게 한 단계씩 줄임) ── */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-3xl: 28px;               /* 메인 비주얼·브랜드 타일 전용 */
 
-  /* ── Shadow (최소한으로) ──────────────── */
-  --shadow-xs: 0 1px 2px rgb(29 33 41 / 0.05);
-  --shadow-sm: 0 2px 8px rgb(29 33 41 / 0.06);
-  --shadow-md: 0 8px 24px rgb(29 33 41 / 0.08);
-  --shadow-lg: 0 16px 40px rgb(29 33 41 / 0.14);
+  /* ── Shadow (최소한으로, 블루 기운) ─────── */
+  --shadow-xs: 0 1px 2px rgb(23 25 29 / 0.05);
+  --shadow-sm: 0 2px 8px rgb(23 25 29 / 0.05);
+  --shadow-md: 0 10px 30px rgb(36 64 150 / 0.08);
+  --shadow-lg: 0 20px 50px rgb(36 64 150 / 0.14);
+  --shadow-glow: 0 24px 60px -12px rgb(56 103 237 / 0.35);
 
   /* ── Motion ───────────────────────────── */
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
@@ -136,6 +148,21 @@
   --animate-shimmer: shimmer 1.4s ease-in-out infinite;
   --animate-float: float 6s ease-in-out infinite;
   --animate-float-alt: float-alt 7s ease-in-out infinite;
+  --animate-marquee: marquee 40s linear infinite;
+  --animate-marquee-reverse: marquee 46s linear infinite reverse;
+  --animate-orbit: orbit 28s linear infinite;
+  --animate-orbit-reverse: orbit 36s linear infinite reverse;
+  --animate-intro: intro 900ms var(--ease-out) both;
+
+  @keyframes marquee {
+    to { transform: translateX(-50%); }
+  }
+  @keyframes orbit {
+    to { transform: rotate(360deg); }
+  }
+  @keyframes intro {
+    from { opacity: 0; transform: translateY(28px); filter: blur(6px); }
+  }
 
   @keyframes float {
     0%, 100% { transform: translateY(0); }
@@ -187,6 +214,7 @@
     --fs-h1: 1.75rem;       /* 28 */
     --fs-h2: 1.375rem;      /* 22 */
     --gutter: 32px;
+    --header-h: 72px;
   }
 }
 
@@ -206,10 +234,82 @@
   transform: translateY(24px);
 }
 
-/* 키보드 포커스 링 (Sub Point) */
+/* 키보드 포커스 링 (Primary) */
 @utility focus-ring {
   outline: 2px solid transparent;
-  box-shadow: 0 0 0 3px rgb(29 206 246 / 0.4);
+  box-shadow: 0 0 0 3px rgb(56 103 237 / 0.35);
+}
+
+/* 브랜드 그라데이션 (메인 비주얼·핵심 브랜드 요소에만) */
+@utility bg-brand-gradient {
+  background-image: linear-gradient(135deg, #3867ed 0%, #60b8f2 100%);
+}
+/* 부드러운 브랜드 그라데이션: 강조 타일 (페리윙클 → 스카이) */
+@utility bg-brand-soft {
+  background-image: linear-gradient(135deg, #7f9df4 0%, #72c3f4 58%, #7fe2f7 100%);
+}
+/* 파스텔 스카이 → 라벤더 (SBT DX 페이지 톤 참고, 민트 제외) — 재능 찾기·상세에서 사용 */
+@utility bg-pastel {
+  background-image: linear-gradient(110deg, #98ddf0 0%, #8fc3f2 45%, #c6a7ff 100%);
+}
+/* 아주 옅은 하늘색 띠 배경 */
+@utility bg-sky-tint {
+  background-color: #f2f8fd;
+}
+/* 활성 탭: 블루 → 스카이 (흰 글자 대비 확보) */
+@utility bg-tab-active {
+  background-image: linear-gradient(100deg, #3867ed 0%, #5caad8 100%);
+}
+@utility text-pastel-gradient {
+  background-image: linear-gradient(100deg, #3f8fd0 0%, #5caad8 45%, #9a7cf0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@utility text-brand-gradient {
+  background-image: linear-gradient(100deg, #3867ed 10%, #60b8f2 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* 메인 페이지 대형 타이포 (화면 폭에 따라 자연스럽게) */
+@utility text-hero {
+  font-size: clamp(2.5rem, 7.2vw, 6.25rem);
+  line-height: 1.08;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+}
+@utility text-statement {
+  font-size: clamp(2rem, 5vw, 4.25rem);
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+@utility text-section {
+  font-size: clamp(1.75rem, 3.4vw, 2.875rem);
+  line-height: 1.22;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+/* 메인 진입 애니메이션 순서 (--d: 지연) */
+@utility intro {
+  animation: var(--animate-intro);
+  animation-delay: var(--d, 0ms);
+}
+
+/* 메인 Time Coin: 시간 ⇄ 코인으로 천천히 뒤집히는 회전 (마지막 각도 = 처음 + 360°) */
+@keyframes coin-sway {
+  0%, 30% { transform: rotateY(-16deg) translateY(0); }
+  50%, 80% { transform: rotateY(196deg) translateY(-8px); }
+  100% { transform: rotateY(344deg) translateY(0); }
+}
+
+/* 서비스 소개: 스크롤 안내 선 */
+@keyframes scroll-cue {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(200%); }
 }
 
 /* ── Base ───────────────────────────────── */
@@ -237,6 +337,7 @@
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important; /* 무한 반복(마퀴·회전)도 멈춤 */
       transition-duration: 0.01ms !important;
     }
   }

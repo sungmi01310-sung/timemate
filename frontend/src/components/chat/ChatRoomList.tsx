@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { MessageCircle } from "lucide-react";
-import { Avatar, Badge, EmptyState, ErrorState, SearchInput, Skeleton, Tabs } from "@/components/common";
+import { Avatar, EmptyState, ErrorState, SearchInput, Skeleton, Tabs } from "@/components/common";
 import { BOOKING_STATUS_META, displayStatus } from "@/lib/booking/policy";
 import { ROOM_FILTERS } from "@/lib/chat/policy";
 import { roomListTime } from "@/lib/chat/format";
@@ -36,8 +36,11 @@ export function ChatRoomList({ activeRoomId, className }: { activeRoomId: number
 
   return (
     <section aria-label="채팅방 목록" className={cx("flex min-h-0 flex-col bg-surface", className)}>
-      <div className="flex flex-col gap-3 border-b border-divider p-4">
-        <h1 className="text-h3">채팅</h1>
+      <div className="flex flex-col gap-3 border-b border-divider px-4 pt-5 pb-4">
+        <div className="flex items-end justify-between gap-2">
+          <h1 className="text-[1.5rem] leading-tight font-bold tracking-tight">채팅</h1>
+          <span className="text-caption text-fg-muted">거래별 1:1 대화</span>
+        </div>
         <SearchInput value={q} onValueChange={search} onSearch={(v) => void loadRooms(filter, v)} placeholder="닉네임·재능 검색" aria-label="채팅방 검색" />
         <Tabs<ChatRoomFilter>
           variant="pill"
@@ -83,6 +86,16 @@ export function ChatRoomList({ activeRoomId, className }: { activeRoomId: number
   );
 }
 
+/** 거래 상태 점 색 — BOOKING_STATUS_META 의 tone 과 같은 의미 (상태명 텍스트와 함께 표시) */
+const STATUS_DOT: Record<string, string> = {
+  neutral: "bg-gray-400",
+  info: "bg-sub",
+  navy: "bg-point",
+  accent: "bg-success",
+  warning: "bg-warning",
+  error: "bg-error",
+};
+
 function ChatRoomItem({ room, active }: { room: ChatRoomSummary; active: boolean }) {
   const now = useNow();
   const meta = BOOKING_STATUS_META[displayStatus(room.booking, now)];
@@ -94,8 +107,8 @@ function ChatRoomItem({ room, active }: { room: ChatRoomSummary; active: boolean
       href={`/chat/${room.id}`}
       aria-current={active ? "page" : undefined}
       className={cx(
-        "flex items-center gap-3 rounded-md p-2.5 transition-colors",
-        active ? "bg-secondary-soft" : "hover:bg-surface-hover",
+        "relative flex items-center gap-3 rounded-md p-2.5 transition-colors",
+        active ? "bg-point-soft before:absolute before:inset-y-2.5 before:left-0 before:w-[3px] before:rounded-full before:bg-point" : "hover:bg-surface-hover",
       )}
     >
       <span className="relative shrink-0">
@@ -107,9 +120,10 @@ function ChatRoomItem({ room, active }: { room: ChatRoomSummary; active: boolean
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-center gap-1.5">
           <strong className="truncate">{room.counterpart.nickname}</strong>
-          <Badge tone={meta.tone} className="shrink-0">
+          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-fg-secondary">
+            <span className={cx("size-1.5 rounded-full", STATUS_DOT[meta.tone] ?? "bg-gray-400")} aria-hidden />
             {meta.label}
-          </Badge>
+          </span>
           {last && (
             <time dateTime={last.createdAt} className="ml-auto shrink-0 text-caption text-fg-muted">
               {roomListTime(last.createdAt, now)}
@@ -120,7 +134,7 @@ function ChatRoomItem({ room, active }: { room: ChatRoomSummary; active: boolean
         <span className="flex items-center gap-2">
           <span className={cx("truncate text-body-sm", room.unreadCount > 0 ? "font-semibold text-fg" : "text-fg-secondary")}>{preview}</span>
           {room.unreadCount > 0 && (
-            <span className="ml-auto min-w-5 shrink-0 rounded-full bg-error px-1.5 text-center text-[11px] leading-5 font-bold text-white" aria-label={`안 읽은 메시지 ${room.unreadCount}개`}>
+            <span className="ml-auto min-w-5 shrink-0 rounded-full bg-point px-1.5 text-center text-[11px] leading-5 font-bold text-white" aria-label={`안 읽은 메시지 ${room.unreadCount}개`}>
               {room.unreadCount > 99 ? "99+" : room.unreadCount}
             </span>
           )}

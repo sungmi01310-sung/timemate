@@ -30,15 +30,15 @@ export function CommunityNav({ category, onSelect, variant }: { category: PostCa
             type="button"
             aria-pressed={category === e.id}
             onClick={() => onSelect(e.id)}
-            className={cx(chip, category === e.id ? "border-navy bg-navy text-white" : "border-divider bg-surface text-fg-secondary hover:border-navy")}
+            className={cx(chip, category === e.id ? "border-transparent bg-tab-active text-white" : "border-divider bg-surface text-fg-secondary hover:border-point hover:text-point-strong")}
           >
             {e.label}
           </button>
         ))}
-        <Link href="/community/groups" className={cx(chip, "border-divider bg-surface text-fg-secondary hover:border-navy")}>
+        <Link href="/community/groups" className={cx(chip, "border-divider bg-surface text-fg-secondary hover:border-point hover:text-point-strong")}>
           모임
         </Link>
-        <Link href="/community/challenges" className={cx(chip, "border-divider bg-surface text-fg-secondary hover:border-navy")}>
+        <Link href="/community/challenges" className={cx(chip, "border-divider bg-surface text-fg-secondary hover:border-point hover:text-point-strong")}>
           챌린지
         </Link>
       </nav>
@@ -59,7 +59,7 @@ export function CommunityNav({ category, onSelect, variant }: { category: PostCa
                   type="button"
                   aria-current={active ? "page" : undefined}
                   onClick={() => onSelect(e.id)}
-                  className={cx(item, "w-full", active ? "bg-navy text-white" : "text-fg-secondary hover:bg-gray-100 hover:text-fg")}
+                  className={cx(item, "w-full", active ? "bg-point-soft font-semibold text-point-strong" : "text-fg-secondary hover:bg-gray-100 hover:text-fg")}
                 >
                   <Icon size={18} aria-hidden />
                   {e.label}

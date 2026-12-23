@@ -2,16 +2,16 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Check, ChevronLeft, Circle, Lock, MapPin, Monitor, X } from "lucide-react";
-import { Avatar, Badge, Card, ErrorState, LoadingRegion, Skeleton } from "@/components/common";
+import { ChevronLeft, Lock, MapPin, Monitor, PenLine } from "lucide-react";
+import { Avatar, Badge, Button, Card, ErrorState, LoadingRegion, Skeleton } from "@/components/common";
 import { TalentImage } from "@/components/domain";
 import { ApiError } from "@/lib/api/client";
 import { bookingApi, type BookingDetail } from "@/lib/api/bookings";
 import { BOOKING_STATUS_META, DISPUTE_REASONS, displayStatus, formatBookingRange, formatKstDateTime } from "@/lib/booking/policy";
 import { useAsync } from "@/lib/useAsync";
 import { useNow } from "@/lib/useNow";
-import { cx } from "@/lib/format";
 import { TradeActions } from "./TradeActions";
+import { CoinLockBadge, TradeProgress, coinLockState } from "./TradeProgress";
 import { ChatLinkButton } from "@/components/chat/ChatLinkButton";
 
 /** 거래 상세 — /my/trades/[id] (신청자·제공자만 조회 가능, 그 외는 서버가 404) */
@@ -27,7 +27,7 @@ export function TradeDetail() {
         <ChevronLeft size={16} aria-hidden />
         거래 관리
       </Link>
-      <h1 className="mb-5 text-h1">거래 상세</h1>
+      <h1 className="mb-6 text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">거래 상세</h1>
 
       {detail.loading ? (
         <LoadingRegion label="거래 정보를 불러오는 중">
@@ -69,7 +69,7 @@ export function TradeSummary({ booking: b, onChanged }: { booking: BookingDetail
   return (
     <Card className="flex flex-col gap-4">
       <div className="flex flex-col gap-4 sm:flex-row">
-        <TalentImage src={b.talent.imageUrl ?? undefined} category={b.talent.category} className="aspect-[16/10] w-full shrink-0 rounded-md sm:w-40" />
+        <TalentImage src={b.talent.imageUrl ?? undefined} category={b.talent.category} className="bg-pastel! aspect-[16/10] w-full shrink-0 rounded-md sm:w-40" />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={meta.tone}>{meta.label}</Badge>
@@ -99,6 +99,8 @@ export function TradeSummary({ booking: b, onChanged }: { booking: BookingDetail
         <dd>
           <b>{b.requiredTimeCoin} TC</b> <CoinState booking={b} />
         </dd>
+        <dt className="text-fg-muted">거래 번호</dt>
+        <dd className="text-fg-secondary">#{b.id}</dd>
         {(b.status === "CONFIRMED" || b.status === "COMPLETED") && (
           <>
             <dt className="text-fg-muted">완료 확인</dt>
@@ -129,6 +131,8 @@ export function TradeSummary({ booking: b, onChanged }: { booking: BookingDetail
         )}
       </dl>
 
+      <CoinPanel booking={b} />
+
       <div className="flex flex-wrap items-center justify-end gap-2">
         <ChatLinkButton bookingId={b.id} />
         <TradeActions booking={b} onDone={onChanged} />
@@ -137,82 +141,52 @@ export function TradeSummary({ booking: b, onChanged }: { booking: BookingDetail
   );
 }
 
+/** 코인 잠금 카드 — 서버 coinLock·settlement 만으로 상태를 정한다 */
+function CoinPanel({ booking: b }: { booking: BookingDetail }) {
+  const lock = coinLockState(b);
+  return (
+    <div className="flex flex-col gap-2 rounded-xl bg-sky-tint p-4 sm:flex-row sm:items-center">
+      <div className="flex items-baseline gap-1.5">
+        <span className="text-[1.75rem] leading-none font-bold tracking-tight">{b.requiredTimeCoin}</span>
+        <span className="font-semibold text-fg-secondary">TC</span>
+      </div>
+      <CoinLockBadge booking={b} />
+      <p className="text-caption text-fg-secondary sm:ml-auto sm:max-w-[60%] sm:text-right">{lock.hint}</p>
+    </div>
+  );
+}
+
 function CoinState({ booking: b }: { booking: BookingDetail }) {
   if (b.settlement) return <span className="text-fg-muted">· {formatKstDateTime(b.settlement.settledAt)} 정산 완료</span>;
   if (!b.coinLock) return <span className="text-fg-muted">· 확정 전 (아직 잠기지 않음)</span>;
   if (b.coinLock.status === "RELEASED") return <span className="text-fg-muted">· 취소로 신청자에게 반환됨</span>;
   return (
-    <span className="inline-flex items-center gap-1 text-secondary">
+    <span className="inline-flex items-center gap-1 text-point-strong">
       · <Lock size={13} aria-hidden /> 잠금 중{b.status === "DISPUTED" ? " (정산 보류)" : ""}
     </span>
   );
 }
 
-type Step = { label: string; at: string | null; state: "done" | "current" | "todo" | "stopped"; note?: string };
-
-/** 거래 진행 타임라인 — 서버가 준 시각만 사용 */
+/** 거래 진행 타임라인 — 서버가 준 시각만 사용 (TradeProgress 공용) + 정산 후 후기 작성 안내 */
 function TradeTimeline({ booking: b }: { booking: BookingDetail }) {
-  const now = useNow();
-  const started = now !== null && Date.parse(b.startAt) <= now;
-  const accepted = b.histories.find((h) => h.newStatus === "ACCEPTED");
-  const ended = b.status === "REJECTED" || b.status === "CANCELLED";
-
-  const steps: Step[] = [
-    { label: "신청", at: b.createdAt, state: "done" },
-    { label: "제공자 수락", at: accepted?.createdAt ?? null, state: accepted ? "done" : "todo" },
-    { label: "거래 확정 · 코인 잠금", at: b.confirmedAt, state: b.confirmedAt ? "done" : "todo" },
-    { label: "재능 교환 진행", at: b.confirmedAt && started ? b.startAt : null, state: b.confirmedAt && started ? "done" : "todo" },
-    { label: "신청자 완료 확인", at: b.requesterCompletedAt, state: b.requesterCompletedAt ? "done" : "todo" },
-    { label: "제공자 완료 확인", at: b.providerCompletedAt, state: b.providerCompletedAt ? "done" : "todo" },
-    { label: "코인 정산", at: b.settlement?.settledAt ?? null, state: b.settlement ? "done" : "todo" },
-  ];
-
-  if (ended || b.status === "DISPUTED") {
-    const cut = steps.findIndex((s) => s.state === "todo");
-    const label = b.status === "REJECTED" ? "거절됨" : b.status === "CANCELLED" ? "취소됨" : "문제 신고 · 정산 보류";
-    const at = b.status === "CANCELLED" ? b.cancelledAt : b.status === "DISPUTED" ? (b.dispute?.createdAt ?? null) : (b.histories.at(-1)?.createdAt ?? null);
-    const note = b.status === "CANCELLED" && b.coinLock?.status === "RELEASED" ? `${b.coinLock.amount} TC 반환` : undefined;
-    steps.splice(cut === -1 ? steps.length : cut, steps.length, { label, at, state: "stopped", note });
-  } else {
-    const next = steps.findIndex((s) => s.state === "todo");
-    if (next !== -1) steps[next].state = "current";
-  }
-
   return (
     <Card>
       <h2 className="mb-4 text-h3">진행 상황</h2>
-      <ol className="flex flex-col">
-        {steps.map((s, i) => (
-          <li key={s.label} className="relative flex gap-3 pb-4 last:pb-0">
-            {i < steps.length - 1 && <span aria-hidden className={cx("absolute top-6 left-[11px] h-[calc(100%-16px)] w-0.5", s.state === "done" ? "bg-secondary" : "bg-divider")} />}
-            <span
-              aria-hidden
-              className={cx(
-                "relative z-[1] flex size-6 shrink-0 items-center justify-center rounded-full",
-                s.state === "done" && "bg-secondary text-white",
-                s.state === "current" && "border-2 border-secondary bg-surface text-secondary",
-                s.state === "todo" && "border-2 border-divider bg-surface text-fg-disabled",
-                s.state === "stopped" && "bg-error text-white",
-              )}
-            >
-              {s.state === "done" ? <Check size={14} /> : s.state === "stopped" ? <X size={14} /> : <Circle size={8} fill="currentColor" />}
-            </span>
-            <div className="min-w-0 pt-0.5">
-              <p className={cx("text-body-sm font-semibold", s.state === "todo" && "text-fg-muted", s.state === "stopped" && "text-error")}>
-                {s.label}
-                {s.state === "current" && <span className="ml-1.5 text-caption font-normal text-secondary">진행 대기</span>}
-                <span className="sr-only">{s.state === "done" ? " (완료)" : s.state === "current" ? " (다음 단계)" : s.state === "stopped" ? " (중단)" : ""}</span>
-              </p>
-              {(s.at || s.note) && (
-                <p className="text-caption text-fg-muted">
-                  {s.at && formatKstDateTime(s.at)}
-                  {s.note && ` · ${s.note}`}
-                </p>
-              )}
-            </div>
-          </li>
-        ))}
-      </ol>
+      <TradeProgress booking={b} />
+      {b.status === "COMPLETED" && (
+        <div className="mt-5 flex flex-col gap-2 rounded-xl bg-sky-tint p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="inline-flex items-center gap-1.5 text-body-sm font-bold">
+              <PenLine size={15} aria-hidden className="text-point" />
+              후기 작성
+            </p>
+            <p className="mt-0.5 text-caption text-fg-secondary">커뮤니티 글쓰기에서 카테고리 &lsquo;재능 후기&rsquo;를 고르고 이 거래를 선택하면 거래 인증 후기로 남겨져요.</p>
+          </div>
+          <Button size="sm" variant="outline" href="/community/write" className="shrink-0">
+            후기 쓰러 가기
+          </Button>
+        </div>
+      )}
     </Card>
   );
 }

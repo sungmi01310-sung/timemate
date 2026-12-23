@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { SendHorizontal } from "lucide-react";
+import { ImagePlus, SendHorizontal } from "lucide-react";
 import { CHAT_MESSAGE_MAX, TYPING_THROTTLE_MS } from "@/lib/chat/policy";
 import { cx } from "@/lib/format";
 import { sendMessage, sendTyping } from "@/store/chatStore";
@@ -17,7 +17,7 @@ const CLIENT_WINDOW_MS = 10_000;
  * - 한글 조합 중(IME)에는 Enter 로 전송하지 않는다 → 마지막 글자가 두 번 전송되는 문제 방지
  * - 1000자 제한, 공백만은 전송 불가
  * - 입력 중 이벤트는 3초에 한 번만 보내고, 멈추면 stop
- * - 이미지 첨부는 파일 저장소가 없어 이번 단계에서 제공하지 않는다 (버튼을 두지 않음)
+ * - 이미지 첨부는 파일 저장소가 없어 제공하지 않는다 (비활성 버튼 + 준비 중 안내)
  */
 export function ChatInput({ roomId, disabled, disabledReason, offline }: { roomId: number; disabled: boolean; disabledReason?: string; offline: boolean }) {
   const [text, setText] = useState("");
@@ -104,8 +104,18 @@ export function ChatInput({ roomId, disabled, disabledReason, offline }: { roomI
       {disabled && disabledReason && <p className="mb-2 text-caption text-fg-muted">{disabledReason}</p>}
       {!disabled && offline && <p className="mb-2 text-caption text-warning">연결이 끊겨 있어요. 다시 연결되면 보낼 수 있어요.</p>}
       <div className="flex items-end gap-2">
+        {/* 이미지 첨부: 파일 저장소(업로드 API)가 없어 비활성 — 준비 중임을 그대로 알린다 */}
+        <button
+          type="button"
+          disabled
+          title="이미지 첨부는 준비 중이에요"
+          aria-label="이미지 첨부 (준비 중)"
+          className="flex size-11 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-fg-disabled max-sm:hidden"
+        >
+          <ImagePlus size={20} aria-hidden />
+        </button>
         <label className="sr-only" htmlFor={`chat-input-${roomId}`}>
-          메시지 입력
+          메시지 입력 (Enter 전송, Shift+Enter 줄바꿈)
         </label>
         <textarea
           id={`chat-input-${roomId}`}
@@ -116,12 +126,12 @@ export function ChatInput({ roomId, disabled, disabledReason, offline }: { roomI
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onKeyDown}
           onBlur={stopTyping}
-          placeholder={disabled ? "메시지를 보낼 수 없는 채팅방이에요" : "메시지 입력 (Enter 전송 · Shift+Enter 줄바꿈)"}
+          placeholder={disabled ? "메시지를 보낼 수 없는 채팅방이에요" : "메시지를 입력하세요"}
           aria-describedby={`chat-count-${roomId}`}
           aria-invalid={over || undefined}
           className={cx(
-            "max-h-40 min-h-11 flex-1 resize-none rounded-md border bg-surface px-3.5 py-2.5 text-body leading-normal outline-none",
-            "focus-visible:border-secondary disabled:bg-surface-muted disabled:text-fg-disabled",
+            "max-h-40 min-h-11 flex-1 resize-none rounded-3xl border bg-gray-50 px-4.5 py-2.5 text-body leading-normal outline-none transition-colors",
+            "focus-visible:border-point focus-visible:bg-surface disabled:bg-surface-muted disabled:text-fg-disabled",
             over ? "border-error" : "border-border",
           )}
         />
@@ -129,7 +139,7 @@ export function ChatInput({ roomId, disabled, disabledReason, offline }: { roomI
           type="submit"
           disabled={!canSend}
           aria-label="보내기"
-          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-navy text-white transition-colors hover:bg-navy-hover disabled:bg-gray-200 disabled:text-fg-disabled"
+          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-point text-white transition-colors hover:bg-point-hover disabled:bg-gray-200 disabled:text-fg-disabled"
         >
           <SendHorizontal size={18} aria-hidden />
         </button>

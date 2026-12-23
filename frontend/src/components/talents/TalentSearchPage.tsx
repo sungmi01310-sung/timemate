@@ -2,30 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { SearchX, SlidersHorizontal, X } from "lucide-react";
-import {
-  Button,
-  Chip,
-  EmptyState,
-  ErrorState,
-  LoadingRegion,
-  Modal,
-  Pagination,
-  SearchInput,
-  Select,
-} from "@/components/common";
-import { TalentCard, TalentCardSkeleton } from "@/components/domain";
+import { Search, SearchX, SlidersHorizontal, X } from "lucide-react";
+import { Button, EmptyState, ErrorState, LoadingRegion, Modal, Pagination } from "@/components/common";
 import { getPopularKeywords, getTalentRegions, searchTalents } from "@/lib/api/talents";
 import { useAsync } from "@/lib/useAsync";
 import { cx } from "@/lib/format";
-import {
-  SORT_OPTIONS,
-  countActiveFilters,
-  hourLabel,
-  resetFilters,
-  type TalentQuery,
-  type TalentSort,
-} from "@/lib/talentQuery";
+import { SORT_OPTIONS, countActiveFilters, hourLabel, resetFilters, type TalentQuery } from "@/lib/talentQuery";
 import { CATEGORIES, categoryLabel } from "@/types";
 import { useAuthStore } from "@/store/authStore";
 import { useWallet } from "@/store/walletStore";
@@ -33,12 +15,16 @@ import { useLikeStore } from "@/store/likeStore";
 import { ApiError } from "@/lib/api/client";
 import { toast } from "@/store/toastStore";
 import { FilterPanel } from "./FilterPanel";
+import { TalentTile, TalentTileSkeleton } from "./TalentTile";
 import { LAST_SEARCH_KEY, useTalentQuery } from "./useTalentQuery";
 
-const GRID = "grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3";
+const GRID = "grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 xl:grid-cols-3";
 const PAGE_SIZE = 9;
 
-/** PAGE 01. 재능 찾기 — 검색 조건은 모두 URL 쿼리와 동기화된다 */
+/**
+ * PAGE 01. 재능 찾기 — 검색 조건은 모두 URL 쿼리와 동기화된다.
+ * 상단: 옅은 하늘색 띠 + 큰 제목·검색창 / 카테고리 탭 / 왼쪽 필터 + 이미지 중심 결과 목록
+ */
 export function TalentSearchPage() {
   const { query, update, queryString } = useTalentQuery();
   const user = useAuthStore((s) => s.user);
@@ -97,107 +83,138 @@ export function TalentSearchPage() {
   const providerName = query.provider ? result.data?.items[0]?.provider.nickname : undefined;
 
   return (
-    <div className="page-container">
-      {/* ── 상단: 제목 · 검색 · 인기 키워드 ── */}
-      <section aria-labelledby="search-title" className="mb-6 md:mb-8">
-        <h1 id="search-title" className="text-h1">
-          어떤 재능을 찾고 계신가요?
-        </h1>
-        <p className="mt-1.5 text-fg-muted">당신에게 필요한 재능을 가진 타임메이트를 만나보세요.</p>
+    <div className="-mt-6 -mb-16 bg-surface pb-16 md:-mt-8 lg:-mt-10">
+      {/* ── 상단: 제목 · 검색 · 인기 검색어 (옅은 하늘색 띠) ── */}
+      <section aria-labelledby="search-title" className="relative overflow-hidden bg-sky-tint">
+        {/* 오른쪽 위 파스텔 빛 (장식) */}
+        <span aria-hidden className="pointer-events-none absolute -top-40 -right-24 size-[520px] rounded-full bg-pastel opacity-45 blur-3xl" />
+        <div className="page-container relative pt-12 pb-10 md:pt-16 md:pb-12">
+          <p className="text-pastel-gradient text-body-md font-bold">재능 찾기</p>
+          <h1 id="search-title" className="mt-2 text-[clamp(1.875rem,4.2vw,3rem)] leading-[1.2] font-bold tracking-[-0.035em] text-fg">
+            어떤 재능을 찾고 계신가요?
+          </h1>
 
-        <form role="search" aria-label="재능 검색" onSubmit={onSearch} className="mt-5 flex flex-col gap-2 sm:flex-row">
-          <SearchInput
-            aria-label="재능 검색어"
-            value={input}
-            onValueChange={(v) => {
-              setInput(v);
-              if (!v && query.q) update({ q: "" }); // X 버튼으로 지우면 검색어 조건도 해제
-            }}
-            placeholder="재능, 제공자, 키워드로 검색해 보세요"
-            containerClassName="flex-1"
-            className="h-12"
-          />
-          <Button type="submit" size="lg" className="sm:w-28">
-            검색
-          </Button>
-        </form>
+          <form role="search" aria-label="재능 검색" onSubmit={onSearch} className="mt-7 max-w-3xl">
+            <div className="flex items-center gap-3 border-b-2 border-fg pb-2 transition-colors focus-within:border-point">
+              <Search size={24} className="shrink-0 text-fg" aria-hidden />
+              <input
+                type="search"
+                role="searchbox"
+                aria-label="재능 검색어"
+                value={input}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setInput(v);
+                  if (!v && query.q) update({ q: "" }); // 모두 지우면 검색어 조건도 해제
+                }}
+                placeholder="재능, 제공자, 키워드 검색"
+                className="h-12 min-w-0 flex-1 bg-transparent text-[18px] font-medium text-fg outline-none placeholder:text-fg-muted md:text-[22px] [&::-webkit-search-cancel-button]:hidden"
+              />
+              {input && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInput("");
+                    if (query.q) update({ q: "" });
+                  }}
+                  aria-label="검색어 지우기"
+                  className="flex size-9 shrink-0 items-center justify-center rounded-full text-fg-muted hover:bg-white hover:text-fg"
+                >
+                  <X size={18} />
+                </button>
+              )}
+              <Button type="submit" className="shrink-0 rounded-full px-6">
+                검색
+              </Button>
+            </div>
+          </form>
 
-        {keywords && (
-          <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-body-sm font-semibold text-fg-muted">인기 검색</span>
-            {keywords.map((kw) => (
-              <button
-                key={kw}
-                type="button"
-                onClick={() => update({ q: kw }, true)}
-                aria-pressed={query.q === kw}
-                className={cx(
-                  "rounded-full border px-3 py-1 text-body-sm transition-colors",
-                  query.q === kw ? "border-navy bg-navy text-white" : "border-divider bg-surface text-fg-secondary hover:border-navy hover:text-fg",
-                )}
-              >
-                {kw}
-              </button>
+          {keywords && keywords.length > 0 && (
+            <div className="mt-4 flex flex-wrap items-center gap-x-1 gap-y-1.5">
+              <span className="mr-2 text-body-sm font-semibold text-fg">인기 검색어</span>
+              {keywords.map((kw) => (
+                <button
+                  key={kw}
+                  type="button"
+                  onClick={() => update({ q: kw }, true)}
+                  aria-pressed={query.q === kw}
+                  className={cx(
+                    "rounded-full px-3 py-1 text-body-sm transition-colors",
+                    query.q === kw ? "bg-fg font-semibold text-white" : "text-fg-secondary hover:bg-white hover:text-fg",
+                  )}
+                >
+                  #{kw}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* ── 카테고리 탭 ── */}
+        <nav aria-label="카테고리" className="relative border-t border-[#dde9f5]">
+          <div className="page-container flex gap-1.5 overflow-x-auto py-3 [scrollbar-width:none]">
+            <CategoryTab selected={!query.category} onClick={() => update({ category: null })}>
+              전체
+            </CategoryTab>
+            {CATEGORIES.map((c) => (
+              <CategoryTab key={c.id} selected={query.category === c.id} onClick={() => update({ category: c.id })}>
+                {c.label}
+              </CategoryTab>
             ))}
           </div>
-        )}
+        </nav>
       </section>
 
-      {/* ── 카테고리 ── */}
-      <nav aria-label="카테고리" className="-mx-(--gutter) mb-6 flex gap-2 overflow-x-auto px-(--gutter) pb-1 [scrollbar-width:none]">
-        <Chip selected={!query.category} onClick={() => update({ category: null })}>
-          전체
-        </Chip>
-        {CATEGORIES.map((c) => (
-          <Chip key={c.id} selected={query.category === c.id} onClick={() => update({ category: c.id })}>
-            {c.label}
-          </Chip>
-        ))}
-      </nav>
-
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-8">
-        {/* ── PC 필터 사이드바 ── */}
-        <aside aria-label="필터" className="hidden rounded-lg border border-divider bg-surface p-5 lg:sticky lg:top-[calc(var(--header-h)+24px)] lg:block">
+      <div className="page-container grid grid-cols-1 items-start gap-8 pt-8 md:pt-10 lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-12">
+        {/* ── PC 필터 사이드바 (테두리 없음) ── */}
+        <aside aria-label="필터" className="hidden lg:sticky lg:top-[calc(var(--header-h)+24px)] lg:block">
           <FilterPanel query={query} onChange={update} regions={regions ?? []} availableCoin={maxCoin} />
         </aside>
 
         <div ref={resultsRef} className="min-w-0 scroll-mt-[calc(var(--header-h)+16px)]">
           {/* ── 결과 툴바: 개수 · 필터 버튼 · 정렬 ── */}
-          <div className="mb-3 flex flex-wrap items-center gap-2">
+          <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-divider pb-4">
             <p className="mr-auto text-body-md" aria-live="polite">
               {result.loading ? (
                 <span className="text-fg-muted">검색 중…</span>
               ) : result.data ? (
                 <>
-                  <strong className="text-fg">{result.data.total}개</strong>
-                  <span className="text-fg-muted">의 재능</span>
+                  <strong className="text-[18px] font-bold text-fg">{result.data.total}</strong>
+                  <span className="text-fg-muted">개의 재능</span>
                 </>
               ) : null}
             </p>
-            <Button
-              variant="outline"
-              size="sm"
-              className="lg:hidden"
-              leftIcon={<SlidersHorizontal size={16} />}
+            <div role="group" aria-label="정렬" className="flex items-center">
+              {SORT_OPTIONS.map((o, i) => (
+                <button
+                  key={o.value}
+                  type="button"
+                  aria-pressed={query.sort === o.value}
+                  onClick={() => update({ sort: o.value })}
+                  className={cx(
+                    "relative px-2.5 py-1 text-body-sm transition-colors",
+                    i > 0 && "before:absolute before:top-1/2 before:left-0 before:h-2.5 before:w-px before:-translate-y-1/2 before:bg-divider",
+                    query.sort === o.value ? "font-bold text-fg" : "text-fg-muted hover:text-fg",
+                  )}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-gray-100 px-3.5 text-body-sm font-semibold text-fg transition-colors hover:bg-gray-200 lg:hidden"
               onClick={() => setFilterOpen(true)}
               aria-label={`필터 열기${activeCount ? `, ${activeCount}개 적용 중` : ""}`}
             >
+              <SlidersHorizontal size={16} aria-hidden />
               필터
-              {activeCount > 0 && <span className="rounded-full bg-navy px-1.5 text-[11px] leading-[18px] text-white">{activeCount}</span>}
-            </Button>
-            <div className="w-32">
-              <Select
-                aria-label="정렬"
-                size="sm"
-                value={query.sort}
-                onChange={(e) => update({ sort: e.target.value as TalentSort })}
-                options={SORT_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
-              />
-            </div>
+              {activeCount > 0 && <span className="rounded-full bg-point px-1.5 text-[11px] leading-[18px] text-white">{activeCount}</span>}
+            </button>
           </div>
 
           {query.sort === "rating" && (
-            <p className="mb-3 rounded-md bg-info-soft px-3 py-2 text-caption text-info">아직 후기·평점 데이터가 없어 평점순 대신 최신순으로 보여드려요.</p>
+            <p className="mb-4 rounded-sm bg-sky-tint px-3.5 py-2.5 text-body-sm text-info">아직 후기·평점 데이터가 없어 평점순 대신 최신순으로 보여드려요.</p>
           )}
 
           {/* ── 적용 중인 조건 ── */}
@@ -208,12 +225,12 @@ export function TalentSearchPage() {
             <LoadingRegion label="재능을 검색하는 중">
               <div className={GRID}>
                 {Array.from({ length: 6 }, (_, i) => (
-                  <TalentCardSkeleton key={i} layout="responsive" />
+                  <TalentTileSkeleton key={i} />
                 ))}
               </div>
             </LoadingRegion>
           ) : result.error ? (
-            <div className="rounded-lg border border-divider bg-surface">
+            <div className="rounded-md bg-gray-100">
               <ErrorState title="재능 목록을 불러오지 못했어요" onRetry={result.reload} />
             </div>
           ) : !result.data?.items.length ? (
@@ -222,18 +239,12 @@ export function TalentSearchPage() {
             <>
               <ul className={GRID}>
                 {result.data.items.map((t) => (
-                  <li key={t.id}>
-                    <TalentCard
-                      talent={t}
-                      provider={t.provider}
-                      layout="responsive"
-                      liked={!!user && likedIds.includes(t.id)}
-                      onToggleLike={onToggleLike}
-                    />
+                  <li key={t.id} className="animate-fade-in">
+                    <TalentTile talent={t} provider={t.provider} liked={!!user && likedIds.includes(t.id)} onToggleLike={onToggleLike} />
                   </li>
                 ))}
               </ul>
-              <Pagination className="mt-8" page={result.data.page} totalPages={result.data.totalPages} onChange={goPage} />
+              <Pagination className="mt-14" page={result.data.page} totalPages={result.data.totalPages} onChange={goPage} />
             </>
           )}
         </div>
@@ -261,6 +272,23 @@ export function TalentSearchPage() {
   );
 }
 
+/** 카테고리 탭 — 선택되면 블루→스카이 그라데이션 알약 */
+function CategoryTab({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onClick}
+      className={cx(
+        "h-10 shrink-0 rounded-full px-4.5 text-[15px] whitespace-nowrap transition-colors",
+        selected ? "bg-tab-active font-bold text-white" : "font-medium text-fg-secondary hover:bg-white hover:text-fg",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
 /** 적용 중인 검색어·카테고리·필터를 칩으로 보여주고 하나씩 해제 */
 function ActiveFilters({ query, providerName, onChange }: { query: TalentQuery; providerName?: string; onChange: (p: Partial<TalentQuery>) => void }) {
   const chips: { key: string; label: string; clear: Partial<TalentQuery> }[] = [];
@@ -275,14 +303,14 @@ function ActiveFilters({ query, providerName, onChange }: { query: TalentQuery; 
   if (!chips.length) return null;
 
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-1.5" aria-label="적용 중인 조건">
+    <div className="mb-6 flex flex-wrap items-center gap-1.5" aria-label="적용 중인 조건">
       {chips.map((c) => (
         <button
           key={c.key}
           type="button"
           onClick={() => onChange(c.clear)}
           aria-label={`${c.label} 조건 해제`}
-          className="inline-flex h-8 items-center gap-1 rounded-full bg-secondary-soft pr-2 pl-3 text-body-sm font-medium text-secondary transition-colors hover:bg-[#dbe3ea]"
+          className="inline-flex h-8 items-center gap-1 rounded-full bg-point-soft pr-2 pl-3 text-body-sm font-semibold text-point-strong transition-colors hover:bg-[#dde6fd]"
         >
           {c.label}
           <X size={14} />
@@ -303,7 +331,7 @@ function ActiveFilters({ query, providerName, onChange }: { query: TalentQuery; 
 function NoResults({ query, keywords, onChange }: { query: TalentQuery; keywords: string[]; onChange: (p: Partial<TalentQuery>, push?: boolean) => void }) {
   const hasFilters = countActiveFilters(query) > 0 || !!query.category;
   return (
-    <div className="rounded-lg border border-divider bg-surface">
+    <div className="rounded-md bg-gray-100 py-6">
       <EmptyState
         icon={<SearchX size={24} />}
         title={query.q ? `'${query.q}'에 맞는 재능이 없어요` : "조건에 맞는 재능이 없어요"}
@@ -331,8 +359,8 @@ function NoResults({ query, keywords, onChange }: { query: TalentQuery; keywords
             {query.q && keywords.length > 0 && (
               <div className="flex flex-wrap justify-center gap-1.5">
                 {keywords.map((kw) => (
-                  <Link key={kw} href={`/talents?q=${encodeURIComponent(kw)}`} className="rounded-full border border-divider px-3 py-1 text-body-sm text-fg-secondary hover:border-navy hover:text-fg">
-                    {kw}
+                  <Link key={kw} href={`/talents?q=${encodeURIComponent(kw)}`} className="rounded-full bg-white px-3 py-1 text-body-sm text-fg-secondary hover:text-point-strong">
+                    #{kw}
                   </Link>
                 ))}
               </div>

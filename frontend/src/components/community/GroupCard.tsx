@@ -34,37 +34,44 @@ export function GroupCard({ g, compact }: { g: GroupSummary; compact?: boolean }
     );
   }
 
+  const ratio = Math.min(100, Math.round((g.memberCount / Math.max(1, g.maxMembers)) * 100));
   return (
-    <Link href={`/community/groups/${g.id}`} className="group flex h-full flex-col overflow-hidden rounded-lg border border-divider bg-surface transition-shadow hover:shadow-sm">
-      <div className="relative aspect-[16/9] bg-gray-100">
-        <TalentImage src={g.imageUrl ?? undefined} category={g.category} className="size-full" />
-        <span className="absolute top-2 left-2">
+    <Link href={`/community/groups/${g.id}`} className="group flex h-full flex-col gap-4 rounded-2xl">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-pastel!">
+        <TalentImage src={g.imageUrl ?? undefined} category={g.category} className="size-full bg-pastel! transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none" />
+        <span className="absolute top-3 left-3">
           <Badge tone={tone} dot>
             {statusLabel}
           </Badge>
         </span>
+        <span className="absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-caption font-semibold text-fg backdrop-blur-sm">
+          {g.meetingType === "ONLINE" ? <Monitor size={13} aria-hidden /> : <MapPin size={13} aria-hidden />}
+          {MEETING_LABEL[g.meetingType]}
+        </span>
       </div>
-      <div className="flex flex-1 flex-col gap-2 p-4">
-        <p className="text-caption font-semibold text-fg-muted">{categoryLabel(g.category)}</p>
-        <h3 className="line-clamp-2 text-h4 break-words group-hover:underline">{g.title}</h3>
+      <div className="flex flex-1 flex-col gap-2">
+        <p className="text-caption font-bold text-point-strong">{categoryLabel(g.category)}</p>
+        <h3 className="line-clamp-2 text-[1.125rem] leading-snug font-bold tracking-tight wrap-break-word group-hover:text-point-strong">{g.title}</h3>
         <p className="line-clamp-2 text-body-sm text-fg-secondary">{g.summary}</p>
-        <ul className="mt-auto flex flex-col gap-1 pt-2 text-caption text-fg-muted">
-          <li className="inline-flex items-center gap-1.5">
-            <Users size={14} aria-hidden />
-            <span>
-              <strong className="text-fg">{g.memberCount}</strong>/{g.maxMembers}명 · {g.joinPolicy === "INSTANT" ? "바로 참여" : "승인제"}
+        <div className="mt-auto flex flex-col gap-1.5 pt-2 text-caption text-fg-muted">
+          <div className="flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5">
+              <Users size={14} aria-hidden />
+              <span>
+                <strong className="text-fg">{g.memberCount}</strong>/{g.maxMembers}명 · {g.joinPolicy === "INSTANT" ? "바로 참여" : "승인제"}
+              </span>
             </span>
-          </li>
-          <li className="inline-flex items-center gap-1.5">
+            <span>모집 {md(g.recruitUntil)}까지</span>
+          </div>
+          <span className="h-1 overflow-hidden rounded-full bg-gray-100" aria-hidden>
+            <span className={full ? "block h-full bg-gray-400" : "block h-full bg-point"} style={{ width: `${ratio}%` }} />
+          </span>
+          <span className="inline-flex items-center gap-1.5">
             <CalendarDays size={14} aria-hidden />
-            {md(g.startDate)} ~ {md(g.endDate)} · 모집 {md(g.recruitUntil)}까지
-          </li>
-          <li className="inline-flex items-center gap-1.5">
-            {g.meetingType === "ONLINE" ? <Monitor size={14} aria-hidden /> : <MapPin size={14} aria-hidden />}
-            {MEETING_LABEL[g.meetingType]}
+            {md(g.startDate)} ~ {md(g.endDate)}
             {g.location && ` · ${g.location}`}
-          </li>
-        </ul>
+          </span>
+        </div>
       </div>
     </Link>
   );

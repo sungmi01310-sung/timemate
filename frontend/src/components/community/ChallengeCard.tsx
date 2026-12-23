@@ -22,27 +22,28 @@ export function ChallengeCard({ c, compact }: { c: ChallengeSummary; compact?: b
     );
   }
   return (
-    <Link href={`/community/challenges/${c.id}`} className="group flex h-full flex-col overflow-hidden rounded-lg border border-divider bg-surface transition-shadow hover:shadow-sm">
-      <div className="relative aspect-[16/9] bg-gray-100">
-        <TalentImage src={c.imageUrl ?? undefined} category={c.category} className="size-full" />
-        <span className="absolute top-2 left-2 flex gap-1">
+    <Link href={`/community/challenges/${c.id}`} className="group flex h-full flex-col gap-4 rounded-2xl">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-pastel!">
+        <TalentImage src={c.imageUrl ?? undefined} category={c.category} className="size-full bg-pastel! transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none" />
+        <span className="absolute top-3 left-3 flex gap-1">
           <Badge tone={PHASE_TONE[c.phase]} dot>
             {PHASE_LABEL[c.phase]}
           </Badge>
           {c.isSample && <Badge>예시</Badge>}
         </span>
+        <span className="absolute right-3 bottom-3 rounded-full bg-point px-2.5 py-1 text-caption font-bold text-white">목표 {c.targetCount}회</span>
       </div>
-      <div className="flex flex-1 flex-col gap-2 p-4">
-        <p className="text-caption font-semibold text-fg-muted">{categoryLabel(c.category)}</p>
-        <h3 className="line-clamp-2 text-h4 break-words group-hover:underline">{c.title}</h3>
-        <ul className="mt-auto flex flex-col gap-1 pt-2 text-caption text-fg-muted">
-          <li className="inline-flex items-center gap-1.5">
-            <Flag size={14} aria-hidden />
-            <span className="line-clamp-1">{c.goal}</span>
-          </li>
+      <div className="flex flex-1 flex-col gap-2">
+        <p className="text-caption font-bold text-point-strong">{categoryLabel(c.category)}</p>
+        <h3 className="line-clamp-2 text-[1.125rem] leading-snug font-bold tracking-tight wrap-break-word group-hover:text-point-strong">{c.title}</h3>
+        <p className="inline-flex items-start gap-1.5 text-body-sm text-fg-secondary">
+          <Flag size={14} aria-hidden className="mt-1 shrink-0 text-point" />
+          <span className="line-clamp-2">{c.goal}</span>
+        </p>
+        <ul className="mt-auto flex flex-wrap gap-x-3 gap-y-1 pt-2 text-caption text-fg-muted">
           <li className="inline-flex items-center gap-1.5">
             <CalendarDays size={14} aria-hidden />
-            {md(c.startDate)} ~ {md(c.endDate)} · 목표 {c.targetCount}회
+            {md(c.startDate)} ~ {md(c.endDate)}
           </li>
           <li className="inline-flex items-center gap-1.5">
             <Users size={14} aria-hidden />

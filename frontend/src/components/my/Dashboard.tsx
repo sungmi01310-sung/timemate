@@ -92,14 +92,16 @@ export function Dashboard() {
         </p>
       )}
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      {/* 1순위: 지금 처리할 거래(넓게) + 코인 */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <ActiveTrades trades={d.activeTrades} total={d.activeTradeCount} />
         <CoinSummary coin={d.coin} />
-        <ActivitySummary data={d} />
       </div>
 
+      {/* 2순위: 다가오는 일정 · 나의 활동 */}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Upcoming events={d.upcoming} />
-        <ActiveTrades trades={d.activeTrades} total={d.activeTradeCount} />
+        <ActivitySummary data={d} />
       </div>
 
       <Card>
@@ -137,21 +139,21 @@ export function Dashboard() {
 /* ── 인사 ─────────────────────────────────────────────── */
 function Hero({ data }: { data: DashboardData }) {
   return (
-    <section className="relative overflow-hidden rounded-lg bg-navy px-5 py-6 text-white md:px-7 md:py-7">
-      <div aria-hidden className="pointer-events-none absolute -top-16 -right-10 size-56 rounded-full bg-point/15 blur-2xl" />
-      <div aria-hidden className="pointer-events-none absolute -bottom-20 left-1/3 size-48 rounded-full bg-sub/10 blur-2xl" />
-      <div className="relative flex flex-wrap items-end justify-between gap-4">
+    <section className="relative overflow-hidden rounded-2xl bg-surface px-5 py-7 md:px-8 md:py-9">
+      <div aria-hidden className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-pastel opacity-40 blur-3xl" />
+      <div className="relative flex flex-wrap items-end justify-between gap-5">
         <div className="min-w-0">
-          <h1 className="text-h2 md:text-h1">
-            <span className="text-point">{data.profile.nickname}</span>님, 오늘도 성장해 볼까요?
+          <p className="text-caption font-bold tracking-[0.16em] text-point uppercase">My Workspace</p>
+          <h1 className="mt-2 text-[clamp(1.5rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">
+            <span className="text-brand-gradient">{data.profile.nickname}</span>님, 오늘도 성장해 볼까요?
           </h1>
-          <p className="mt-1.5 text-body-sm text-white/75">당신이 나눈 시간이 새로운 가능성이 되고 있어요.</p>
+          <p className="mt-2 text-body-sm text-fg-muted">당신이 나눈 시간이 새로운 가능성이 되고 있어요.</p>
         </div>
-        <div className="flex gap-2">
-          <Button href="/my/calendar" size="sm" variant="secondary" leftIcon={<CalendarDays size={16} />}>
+        <div className="flex flex-wrap gap-2">
+          <Button href="/my/calendar" size="sm" variant="outline" leftIcon={<CalendarDays size={16} />}>
             캘린더
           </Button>
-          <Button href="/talents/new" size="sm" variant="accent" leftIcon={<Sparkles size={16} />}>
+          <Button href="/talents/new" size="sm" leftIcon={<Sparkles size={16} />}>
             재능 등록
           </Button>
         </div>
@@ -164,20 +166,26 @@ function Hero({ data }: { data: DashboardData }) {
 function CoinSummary({ coin }: { coin: DashboardData["coin"] }) {
   const month = Number(coin.month.slice(5));
   return (
-    <Card className="flex flex-col">
-      <CardHead title="Time Coin" href="/my/coin" linkLabel="지갑 보기" />
-      <div className="mb-3 flex items-baseline gap-2">
-        <span className="text-caption text-fg-muted">총 보유</span>
-        <strong className="text-[28px] leading-none font-bold tracking-tight">{coin.totalBalance}</strong>
-        <span className="font-semibold text-fg-secondary">TC</span>
+    <section className="flex flex-col rounded-2xl bg-[linear-gradient(135deg,#2347c2,#3867ed_55%,#5aa6f0)] p-5 text-white md:p-6">
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <h2 className="text-h3">Time Coin</h2>
+        <Link href="/my/coin" className="inline-flex items-center gap-0.5 text-caption font-semibold text-white/85 hover:text-white">
+          지갑 보기
+          <ArrowRight size={14} aria-hidden />
+        </Link>
+      </div>
+      <div className="mb-5 flex items-baseline gap-2">
+        <span className="text-caption text-white/75">총 보유</span>
+        <strong className="text-[40px] leading-none font-bold tracking-tight">{coin.totalBalance}</strong>
+        <span className="font-semibold text-white/80">TC</span>
       </div>
       <dl className="grid flex-1 grid-cols-2 gap-2">
-        <IconStat icon={Wallet} label="사용 가능" value={`${coin.availableBalance} TC`} />
-        <IconStat icon={Lock} label="잠금 (거래 확정)" value={`${coin.lockedBalance} TC`} />
-        <IconStat icon={TrendingUp} label={`${month}월 적립`} value={`${coin.monthEarned > 0 ? "+" : ""}${coin.monthEarned} TC`} />
-        <IconStat icon={TrendingDown} label={`${month}월 사용`} value={`${coin.monthSpent} TC`} />
+        <IconStat tone="onBlue" icon={Wallet} label="사용 가능" value={`${coin.availableBalance} TC`} />
+        <IconStat tone="onBlue" icon={Lock} label="잠금 (거래 확정)" value={`${coin.lockedBalance} TC`} />
+        <IconStat tone="onBlue" icon={TrendingUp} label={`${month}월 적립`} value={`${coin.monthEarned > 0 ? "+" : ""}${coin.monthEarned} TC`} />
+        <IconStat tone="onBlue" icon={TrendingDown} label={`${month}월 사용`} value={`${coin.monthSpent} TC`} />
       </dl>
-    </Card>
+    </section>
   );
 }
 
@@ -267,6 +275,7 @@ function EventRow({ event: e }: { event: CalendarEvent }) {
 function ActiveTrades({ trades, total }: { trades: DashboardTrade[]; total: number }) {
   return (
     <Card>
+      <p className="mb-1 text-caption font-bold text-point">지금 확인할 일</p>
       <CardHead title={`진행 중인 거래${total ? ` ${total}` : ""}`} href="/my/trades" linkLabel="거래 관리" />
       {trades.length === 0 ? (
         <EmptyState
@@ -333,7 +342,7 @@ function Recent({ items }: { items: DashboardRecent[] }) {
             const Icon = RECENT_ICON[r.type];
             const inner = (
               <>
-                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-gray-100 text-fg-secondary">
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-point-soft text-point-strong">
                   <Icon size={16} aria-hidden />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -372,7 +381,7 @@ function Recent({ items }: { items: DashboardRecent[] }) {
 function CardHead({ title, href, linkLabel }: { title: string; href?: string; linkLabel?: string }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-2">
-      <h2 className="text-h3">{title}</h2>
+      <h2 className="text-[1.25rem] font-bold tracking-tight">{title}</h2>
       {href && (
         <Link href={href} className="inline-flex items-center gap-0.5 text-caption font-semibold text-fg-secondary hover:text-fg">
           {linkLabel}
@@ -383,19 +392,20 @@ function CardHead({ title, href, linkLabel }: { title: string; href?: string; li
   );
 }
 
-function IconStat({ icon: Icon, label, value, href }: { icon: LucideIcon; label: string; value: string; href?: string }) {
+function IconStat({ icon: Icon, label, value, href, tone }: { icon: LucideIcon; label: string; value: string; href?: string; tone?: "onBlue" }) {
+  const blue = tone === "onBlue";
   const body = (
     <>
-      <dt className="flex items-center gap-1.5 text-caption text-fg-muted">
+      <dt className={cx("flex items-center gap-1.5 text-caption", blue ? "text-white/75" : "text-fg-muted")}>
         <Icon size={14} aria-hidden />
         {label}
       </dt>
       <dd className="mt-1 text-[17px] font-bold">{value}</dd>
     </>
   );
-  const cls = "rounded-md bg-surface-muted px-3.5 py-3";
+  const cls = blue ? "rounded-xl bg-white/14 px-3.5 py-3" : "rounded-xl bg-gray-100 px-3.5 py-3";
   return href ? (
-    <Link href={href} className={`${cls} block transition-colors hover:bg-surface-hover`}>
+    <Link href={href} className={`${cls} block transition-colors hover:bg-point-soft`}>
       {body}
     </Link>
   ) : (
@@ -405,7 +415,7 @@ function IconStat({ icon: Icon, label, value, href }: { icon: LucideIcon; label:
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md bg-surface-muted px-3 py-2.5">
+    <div className="rounded-xl bg-gray-100 px-3.5 py-3">
       <dt className="text-caption text-fg-muted">{label}</dt>
       <dd className="mt-0.5 font-bold">{value}</dd>
     </div>

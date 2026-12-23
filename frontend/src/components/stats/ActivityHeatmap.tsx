@@ -8,7 +8,7 @@ import type { StatActivity } from "@/lib/api/statistics";
  * 순차 색: 파랑 한 색상의 밝기 단계(0~4). 0 은 회색. 서버가 정한 단계(level)를 그대로 칠한다.
  * 칸마다 title 로 날짜·횟수를 보여 주고, 표 보기에서 활동한 날을 글로 확인할 수 있다.
  */
-const LEVEL_BG = ["var(--color-gray-100)", "#cfe2f8", "#8dbbee", "#4f93e3", "#1f5fae"];
+const LEVEL_BG = ["var(--color-gray-100)", "#d6e2fc", "#9fb8f6", "#5f86f0", "#2a51cc"];
 const DOW = ["일", "", "화", "", "목", "", "토"];
 const CELL = 12;
 const GAP = 3;
