@@ -38,7 +38,7 @@ export function CoinHistory() {
         <ChevronLeft size={16} aria-hidden />
         Time Coin
       </Link>
-      <h1 className="text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">코인 내역</h1>
+      <h1 className="text-page-title">코인 내역</h1>
       <p className="mt-1.5 mb-6 text-body-sm text-fg-muted">적립·사용·LOCK·반환 기록을 서버 원장 그대로 보여줘요. 각 줄의 잔액은 그 시점의 사용 가능·잠금 코인이에요.</p>
 
       <Card className="mb-4 flex flex-col gap-3">

@@ -84,7 +84,7 @@ export function TalentSearchPage() {
 
   return (
     <div className="-mt-6 -mb-16 bg-surface pb-16 md:-mt-8 lg:-mt-10">
-      {/* ── 상단: 제목 · 검색 · 인기 검색어 (옅은 하늘색 띠) ── */}
+      {/* ── 상단: 제목 · 검색 · 추천 검색어 (옅은 하늘색 띠) ── */}
       <section aria-labelledby="search-title" className="relative overflow-hidden bg-sky-tint">
         {/* 오른쪽 위 파스텔 빛 (장식) */}
         <span aria-hidden className="pointer-events-none absolute -top-40 -right-24 size-[520px] rounded-full bg-pastel opacity-45 blur-3xl" />
@@ -131,7 +131,7 @@ export function TalentSearchPage() {
 
           {keywords && keywords.length > 0 && (
             <div className="mt-4 flex flex-wrap items-center gap-x-1 gap-y-1.5">
-              <span className="mr-2 text-body-sm font-semibold text-fg">인기 검색어</span>
+              <span className="mr-2 text-body-sm font-semibold text-fg">추천 검색어</span>
               {keywords.map((kw) => (
                 <button
                   key={kw}

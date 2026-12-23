@@ -184,7 +184,7 @@ export function SignupFlow() {
 
       {step === 0 && (
         <form noValidate onSubmit={goAccountNext} className="flex flex-col gap-5">
-          <AuthHeading eyebrow="STEP 01" title="계정 정보를 입력해 주세요" description="로그인에 사용할 이메일과 비밀번호예요." />
+          <AuthHeading title="계정 정보를 입력해 주세요" description="로그인에 사용할 이메일과 비밀번호예요." />
           <div className="flex items-end gap-2">
             <Input
               containerClassName="flex-1"
@@ -248,7 +248,7 @@ export function SignupFlow() {
       {step === 1 && (
         <form noValidate onSubmit={goProfileNext} className="flex flex-col gap-5">
           {back}
-          <AuthHeading eyebrow="STEP 02" title="기본 프로필을 만들어 주세요" description="다른 메이트에게 보여지는 정보예요." />
+          <AuthHeading title="기본 프로필을 만들어 주세요" description="다른 메이트에게 보여지는 정보예요." />
 
           <div className="flex items-center gap-4 rounded-md bg-gray-100 p-4">
             <Avatar name={form.nickname.trim() || "T"} size={56} />
@@ -299,7 +299,7 @@ export function SignupFlow() {
       {step === 2 && (
         <form noValidate onSubmit={submit} className="flex flex-col gap-5">
           {back}
-          <AuthHeading eyebrow="STEP 03" title="약관에 동의해 주세요" description="TIMEMATE 이용을 위해 필수 항목 동의가 필요해요." />
+          <AuthHeading title="약관에 동의해 주세요" description="TIMEMATE 이용을 위해 필수 항목 동의가 필요해요." />
           {formError && <FormAlert>{formError}</FormAlert>}
           <TermsAgreement
             value={form}

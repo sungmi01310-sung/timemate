@@ -61,7 +61,7 @@ export function BookingManager() {
 
   return (
     <div>
-      <h1 className="text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">거래 관리</h1>
+      <h1 className="text-page-title">거래 관리</h1>
       <p className="mt-1.5 mb-6 text-body-sm text-fg-muted">수락된 신청을 확정하면 코인이 잠기고, 약속한 시간이 지나 양쪽이 완료를 확인하면 정산돼요.</p>
 
       <Tabs<Tab> ariaLabel="거래 구분" value={tab} onChange={changeTab} items={TABS.map(({ value, label }) => ({ value, label }))} className="mb-4" />

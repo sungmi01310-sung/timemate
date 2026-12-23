@@ -99,7 +99,7 @@ function CalendarInner({ today }: { today: string }) {
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end gap-3">
         <div className="mr-auto">
-          <h1 className="text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">나의 시간, 나의 성장.</h1>
+          <h1 className="text-page-title">나의 시간, 나의 성장.</h1>
           <p className="mt-1 text-body-sm text-fg-muted">재능 교환과 성장 일정을 한눈에 관리해 보세요.</p>
         </div>
         <Button variant="outline" href="/my/talents" leftIcon={<Clock3 size={16} />} title="재능마다 제공 가능한 요일·시간을 설정해요">

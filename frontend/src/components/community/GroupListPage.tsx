@@ -65,7 +65,6 @@ export function GroupListPage() {
   return (
     <div className="-mt-6 -mb-16 bg-surface pb-16 md:-mt-8 lg:-mt-10">
       <ListHero
-        eyebrow="Study · Group"
         title="혼자보다 함께, 더 멀리 성장해요."
         desc="관심사가 비슷한 메이트를 만나 새로운 배움을 시작해 보세요."
         action={

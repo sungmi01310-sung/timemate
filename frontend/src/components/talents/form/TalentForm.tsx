@@ -218,7 +218,7 @@ export function TalentForm({ initial }: { initial?: TalentDetailResponse }) {
         <span className="flex size-16 items-center justify-center rounded-full bg-success-soft text-success">
           <CheckCircle2 size={32} />
         </span>
-        <h1 className="text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">{editing ? "재능을 수정했어요" : "재능이 등록되었어요"}</h1>
+        <h1 className="text-page-title">{editing ? "재능을 수정했어요" : "재능이 등록되었어요"}</h1>
         <p className="text-fg-secondary">
           <strong>{t.title}</strong>
           <br />
@@ -246,7 +246,7 @@ export function TalentForm({ initial }: { initial?: TalentDetailResponse }) {
     const mode = MEETING_OPTIONS.find((m) => m.value === form.meetingType)!.mode;
     return (
       <div className="mx-auto max-w-3xl">
-        <h1 className="text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">{editing ? "수정 내용 미리보기" : "등록 전 미리보기"}</h1>
+        <h1 className="text-page-title">{editing ? "수정 내용 미리보기" : "등록 전 미리보기"}</h1>
         <p className="mt-1 mb-6 text-body-sm text-fg-muted">다른 회원에게 이렇게 보여요. 아직 저장되지 않았어요.</p>
         <article className="flex flex-col gap-6 rounded-xl border border-divider bg-surface p-5 md:p-8">
           <TalentImage src={shownImage ?? undefined} category={form.category || "etc"} alt="대표 이미지 미리보기" className="bg-pastel! aspect-[16/9] w-full rounded-lg" iconClassName="size-14" />
@@ -470,7 +470,7 @@ export function TalentForm({ initial }: { initial?: TalentDetailResponse }) {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <h1 className="mb-6 text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">{editing ? "재능 수정" : "재능 등록"}</h1>
+      <h1 className="mb-6 text-page-title">{editing ? "재능 수정" : "재능 등록"}</h1>
       <StepIndicator steps={[...STEPS]} current={step} label={editing ? "재능 수정" : "재능 등록"} />
       <form
         noValidate

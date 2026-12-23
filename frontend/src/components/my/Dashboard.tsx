@@ -140,12 +140,10 @@ export function Dashboard() {
 function Hero({ data }: { data: DashboardData }) {
   return (
     <section className="relative overflow-hidden rounded-2xl bg-surface px-5 py-7 md:px-8 md:py-9">
-      <div aria-hidden className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-pastel opacity-40 blur-3xl" />
       <div className="relative flex flex-wrap items-end justify-between gap-5">
         <div className="min-w-0">
-          <p className="text-caption font-bold tracking-[0.16em] text-point uppercase">My Workspace</p>
-          <h1 className="mt-2 text-[clamp(1.5rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">
-            <span className="text-brand-gradient">{data.profile.nickname}</span>님, 오늘도 성장해 볼까요?
+          <h1 className="text-page-title">
+            <span className="text-point-strong">{data.profile.nickname}</span>님, 오늘도 성장해 볼까요?
           </h1>
           <p className="mt-2 text-body-sm text-fg-muted">당신이 나눈 시간이 새로운 가능성이 되고 있어요.</p>
         </div>

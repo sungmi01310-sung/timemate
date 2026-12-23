@@ -27,7 +27,7 @@ export function TradeDetail() {
         <ChevronLeft size={16} aria-hidden />
         거래 관리
       </Link>
-      <h1 className="mb-6 text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">거래 상세</h1>
+      <h1 className="mb-6 text-page-title">거래 상세</h1>
 
       {detail.loading ? (
         <LoadingRegion label="거래 정보를 불러오는 중">

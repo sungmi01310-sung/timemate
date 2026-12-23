@@ -122,7 +122,7 @@ function ProfileForm({ member }: { member: Member }) {
       }}
     >
       <div>
-        <h1 className="text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">프로필 관리</h1>
+        <h1 className="text-page-title">프로필 관리</h1>
         <p className="mt-1 text-body-sm text-fg-muted">나를 소개하면 잘 맞는 메이트를 더 쉽게 만날 수 있어요.</p>
       </div>
 

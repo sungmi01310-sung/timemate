@@ -41,7 +41,7 @@ export function SavedContent() {
 
   return (
     <div>
-      <h1 className="text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">저장한 콘텐츠</h1>
+      <h1 className="text-page-title">저장한 콘텐츠</h1>
       <p className="mt-1 mb-5 text-body-sm text-fg-muted">다시 보고 싶은 재능과 글을 모아 두었어요.</p>
       <Tabs<Tab> ariaLabel="저장한 콘텐츠 구분" items={TABS.map((x) => ({ value: x.value, label: x.label }))} value={tab} onChange={(v) => go({ tab: v })} />
       <div className="mt-4">

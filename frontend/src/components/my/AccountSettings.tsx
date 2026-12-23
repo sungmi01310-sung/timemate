@@ -109,7 +109,7 @@ function SettingsBody({ initial, reload }: { initial: MemberSettings; reload: ()
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">계정 설정</h1>
+        <h1 className="text-page-title">계정 설정</h1>
         <p className="mt-1 text-body-sm text-fg-muted">계정 정보와 공개 범위, 로그인 기기를 관리해요.</p>
       </div>
 

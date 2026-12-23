@@ -55,7 +55,7 @@ export function LoginForm() {
 
   return (
     <>
-      <AuthHeading eyebrow="Welcome back" title="다시 만나서 반가워요" description="오늘은 어떤 시간을 나눠 볼까요? 이메일로 로그인해 주세요." />
+      <AuthHeading title="다시 만나서 반가워요" description="오늘은 어떤 시간을 나눠 볼까요? 이메일로 로그인해 주세요." />
 
       <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
         {formError && <FormAlert>{formError}</FormAlert>}

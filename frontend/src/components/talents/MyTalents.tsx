@@ -50,7 +50,7 @@ export function MyTalents() {
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end gap-3">
         <div className="mr-auto">
-          <h1 className="text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">내가 나누는 재능</h1>
+          <h1 className="text-page-title">내가 나누는 재능</h1>
           <p className="mt-1 text-body-sm text-fg-muted">등록한 재능을 관리하고 받은 신청을 확인하세요.</p>
         </div>
         <Button href="/my/trades?tab=received" variant="outline" leftIcon={<Inbox size={16} />}>

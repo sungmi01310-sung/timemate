@@ -221,6 +221,14 @@
 /* ── 공통 유틸리티 ───────────────────────── */
 
 /* 페이지 콘텐츠 폭: 최대 1280px + 좌우 여백 */
+/* 서비스 페이지 제목 — 모든 기능 화면의 h1 크기를 한 곳에서 관리한다 (브랜드 페이지의 큰 히어로 제목은 제외) */
+@utility text-page-title {
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
 @utility page-container {
   width: 100%;
   max-width: calc(80rem + var(--gutter) * 2);

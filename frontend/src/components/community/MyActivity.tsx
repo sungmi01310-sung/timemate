@@ -54,7 +54,7 @@ export function MyActivity() {
 
   return (
     <div>
-      <h1 className="text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">커뮤니티 활동</h1>
+      <h1 className="text-page-title">커뮤니티 활동</h1>
       <p className="mt-1 mb-5 text-body-sm text-fg-muted">내가 남긴 글과 함께한 모임·챌린지를 한곳에서 돌아봐요.</p>
       <Tabs<Tab> ariaLabel="내 활동 구분" items={TABS.map((x) => ({ value: x.value, label: x.label }))} value={tab} onChange={(v) => go({ tab: v })} />
       <div className="mt-4">

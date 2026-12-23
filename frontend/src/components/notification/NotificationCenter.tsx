@@ -112,8 +112,7 @@ export function NotificationCenter() {
     <div className="page-container max-w-[860px] pt-8 md:pt-12">
       <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-caption font-bold tracking-[0.16em] text-point uppercase">Notifications</p>
-          <h1 className="mt-2 text-[clamp(1.75rem,3.6vw,2.5rem)] leading-tight font-bold tracking-tight">나의 새로운 소식</h1>
+          <h1 className="text-page-title">나의 새로운 소식</h1>
           <p className="mt-2 text-body-md text-fg-muted">재능 교환부터 성장 활동까지, 중요한 소식을 확인해 보세요.</p>
         </div>
         <p className="rounded-full bg-point-soft px-4 py-2 text-body-sm font-semibold text-point-strong" aria-live="polite">

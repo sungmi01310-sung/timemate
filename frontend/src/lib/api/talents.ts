@@ -311,7 +311,7 @@ export const getMyTalents = async () => (await get<ApiTalentSummary[]>(`/members
 
 /* ── [MOCK] ─────────────────────────────────────────────────── */
 
-/** [MOCK] 인기 검색 키워드 — 검색 로그 API 가 생기면 교체 */
+/** 추천 검색어 — 운영자가 고른 고정 목록 (실제 검색 순위가 아니므로 화면에는 "추천 검색어"로 표시). 검색 로그 API 가 생기면 인기 검색어로 교체 */
 export async function getPopularKeywords() {
   return mockDelay(mockPopularKeywords, 150);
 }

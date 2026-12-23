@@ -72,8 +72,7 @@ export function CommunityHome() {
       <section aria-labelledby="community-hero" className="bg-sky-tint">
         <div className="page-container grid gap-8 py-10 md:py-14 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-end">
           <div>
-            <p className="text-caption font-bold tracking-[0.16em] text-point uppercase">Community</p>
-            <h1 id="community-hero" className="mt-3 text-[clamp(2rem,4.2vw,3.25rem)] leading-[1.15] font-bold tracking-tight text-balance">
+            <h1 id="community-hero" className="text-[clamp(2rem,4.2vw,3.25rem)] leading-[1.15] font-bold tracking-tight text-balance">
               함께 나누고, 함께 성장하는 우리.
             </h1>
             <p className="mt-4 max-w-xl text-body-md text-fg-secondary text-pretty">새로운 배움과 경험을 공유하고 나와 같은 관심사를 가진 메이트를 만나보세요.</p>

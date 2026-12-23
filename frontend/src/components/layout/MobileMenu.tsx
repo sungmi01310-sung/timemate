@@ -48,7 +48,7 @@ export function MobileMenu({
   const link = (href: string, exact = false) =>
     cx(
       "flex items-center gap-3 rounded-md px-3 py-3 font-semibold transition-colors",
-      isActive(pathname, href, exact) ? "bg-navy text-white" : "text-fg-secondary hover:bg-gray-100 hover:text-fg",
+      isActive(pathname, href, exact) ? "bg-point-soft text-point-strong" : "text-fg-secondary hover:bg-gray-100 hover:text-fg",
     );
 
   return createPortal(

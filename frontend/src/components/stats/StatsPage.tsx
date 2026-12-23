@@ -78,8 +78,7 @@ export function StatsPage() {
   return (
     <div className="flex flex-col gap-5">
       <header>
-        <p className="text-caption font-bold tracking-[0.16em] text-point uppercase">Growth Report</p>
-        <h1 className="mt-1 text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">당신의 시간이 만들어낸 성장</h1>
+        <h1 className="text-page-title">당신의 시간이 만들어낸 성장</h1>
         <p className="mt-2 text-body-md text-fg-muted">나누고 배운 시간만큼, 당신의 가능성도 커지고 있어요.</p>
       </header>
 

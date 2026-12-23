@@ -12,8 +12,7 @@ export function WritePostPage() {
   return (
     <div className="-mt-6 -mb-16 bg-surface pb-16 md:-mt-8 lg:-mt-10">
       <div className="page-container max-w-3xl pt-8 md:pt-12">
-        <p className="text-caption font-bold tracking-[0.16em] text-point uppercase">New Story</p>
-        <h1 className="mt-2 text-[clamp(1.75rem,3.6vw,2.5rem)] leading-tight font-bold tracking-tight">어떤 이야기를 나누고 싶으신가요?</h1>
+        <h1 className="text-page-title">어떤 이야기를 나누고 싶으신가요?</h1>
         <p className="mt-2 mb-8 text-fg-muted md:mb-10">배움과 경험을 나누면 메이트들에게 큰 힘이 돼요.</p>
         <PostForm />
       </div>
@@ -31,7 +30,7 @@ export function EditPostPage() {
   return (
     <div className="-mt-6 -mb-16 bg-surface pb-16 md:-mt-8 lg:-mt-10">
     <div className="page-container max-w-3xl pt-8 md:pt-12">
-      <h1 className="mb-8 text-[clamp(1.75rem,3.6vw,2.5rem)] leading-tight font-bold tracking-tight md:mb-10">게시글 수정</h1>
+      <h1 className="mb-8 text-page-title md:mb-10">게시글 수정</h1>
       {post.loading ? (
         <LoadingRegion label="게시글을 불러오는 중">
           <Skeleton className="h-96 rounded-lg" />

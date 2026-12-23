@@ -41,8 +41,7 @@ export function CoinDashboard() {
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <p className="text-caption font-bold tracking-[0.14em] text-point uppercase">Wallet</p>
-        <h1 className="mt-1 text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">Time Coin</h1>
+        <h1 className="text-page-title">Time Coin</h1>
         <p className="mt-1.5 text-body-sm text-fg-muted">재능을 1시간 나누면 1 TC 가 쌓이고, 1 TC 로 다른 회원의 재능을 1시간 이용할 수 있어요.</p>
       </div>
 
