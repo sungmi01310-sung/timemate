@@ -2,10 +2,11 @@
 
 import { useRef, useState } from "react";
 import { Camera, Trash2, X } from "lucide-react";
-import { Avatar, Button, Card, Chip, Input, Textarea } from "@/components/common";
+import { Avatar, Button, Card, Chip, Input, Textarea, UploadProgress } from "@/components/common";
 import { memberApi, type MeetingPreference, type Member, type ProfileInput } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 import { IMAGE_POLICY } from "@/lib/booking/policy";
+import { useImageUpload } from "@/lib/useImageUpload";
 import { CATEGORIES, type CategoryId } from "@/types";
 import { useAuthStore } from "@/store/authStore";
 import { toast } from "@/store/toastStore";
@@ -49,6 +50,8 @@ function ProfileForm({ member }: { member: Member }) {
   const [imageBusy, setImageBusy] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // 저장소 직접 업로드 → 서버 검사 → 프로필 연결 (진행률·취소·재시도는 useImageUpload)
+  const up = useImageUpload("PROFILE", (file, opts) => memberApi.uploadProfileImage(file, opts));
 
   const set = <K extends keyof ProfileInput>(k: K, v: ProfileInput[K]) => setForm((f) => ({ ...f, [k]: v }));
   const toggle = (k: "interests" | "offerCategories" | "learnCategories", id: CategoryId) =>
@@ -83,21 +86,15 @@ function ProfileForm({ member }: { member: Member }) {
     }
   };
 
+  const applyUpload = (res: Awaited<ReturnType<typeof memberApi.uploadProfileImage>> | null) => {
+    if (!res) return; // 실패·취소 — 안내는 UploadProgress 가 보여 준다
+    setMember(res.data);
+    toast.success(res.message);
+    up.reset();
+  };
   const upload = async (file: File | undefined) => {
-    if (!file) return;
-    if (!(IMAGE_POLICY.types as readonly string[]).includes(file.type)) return toast.error("JPG, PNG, WEBP 이미지만 올릴 수 있어요.");
-    if (file.size > IMAGE_POLICY.maxBytes) return toast.error("이미지는 5MB 이하만 올릴 수 있어요.");
-    setImageBusy(true);
-    try {
-      const { data, message } = await memberApi.uploadProfileImage(file);
-      setMember(data);
-      toast.success(message);
-    } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : "이미지를 올리지 못했어요.");
-    } finally {
-      setImageBusy(false);
-      if (fileRef.current) fileRef.current.value = "";
-    }
+    if (fileRef.current) fileRef.current.value = "";
+    if (file) applyUpload(await up.start(file));
   };
 
   const removeImage = async () => {
@@ -129,19 +126,20 @@ function ProfileForm({ member }: { member: Member }) {
       <Card>
         <h2 className="mb-4 text-h3">기본 정보</h2>
         <div className="mb-5 flex flex-wrap items-center gap-4">
-          <Avatar name={member.memberNickname} src={member.memberProfile ?? undefined} size={88} />
+          <Avatar name={member.memberNickname} src={up.state.previewUrl ?? member.memberProfile ?? undefined} size={88} />
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap gap-2">
-              <Button type="button" size="sm" variant="outline" leftIcon={<Camera size={15} />} loading={imageBusy} onClick={() => fileRef.current?.click()}>
+              <Button type="button" size="sm" variant="outline" leftIcon={<Camera size={15} />} loading={imageBusy || up.busy} onClick={() => fileRef.current?.click()}>
                 이미지 변경
               </Button>
               {member.memberProfile && (
-                <Button type="button" size="sm" variant="ghost" leftIcon={<Trash2 size={15} />} disabled={imageBusy} onClick={() => void removeImage()}>
+                <Button type="button" size="sm" variant="ghost" leftIcon={<Trash2 size={15} />} disabled={imageBusy || up.busy} onClick={() => void removeImage()}>
                   기본 이미지로
                 </Button>
               )}
             </div>
             <p className="text-caption text-fg-muted">JPG · PNG · WEBP, 5MB 이하</p>
+            <UploadProgress state={up.state} onCancel={up.cancel} onRetry={() => void up.retry().then(applyUpload)} className="max-w-xs" />
             <input ref={fileRef} type="file" accept={IMAGE_POLICY.accept} className="sr-only" aria-label="프로필 이미지 파일" onChange={(e) => void upload(e.target.files?.[0])} />
           </div>
         </div>

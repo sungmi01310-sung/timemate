@@ -21,3 +21,13 @@ export const TERMS_VERSION = 'draft-2026-12';
 
 /** 로그인 실패 시 계정 존재 여부를 드러내지 않는 공통 메시지 */
 export const INVALID_CREDENTIALS_MESSAGE = '이메일 또는 비밀번호가 올바르지 않습니다.';
+
+/** STEP 16 이메일 인증 — 일회성 링크 (토큰 원문은 메일에만, Redis 에는 SHA-256 해시) */
+export const EMAIL_VERIFY = {
+  /** 기본 30분 (환경변수 EMAIL_TOKEN_EXPIRES_IN 초) */
+  ttlSeconds: 1800,
+  /** 재발송 간격 */
+  resendCooldownSeconds: 60,
+  /** 시간당 최대 발송 */
+  maxPerHour: 5,
+} as const;

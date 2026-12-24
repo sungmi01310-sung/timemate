@@ -1,9 +1,10 @@
 import { Logo } from "@/components/brand/Logo";
-import { TimeOrbit } from "@/components/home/TimeOrbit";
+import Image from "next/image";
+import { BRAND } from "@/lib/brandImages";
 
 /**
  * 인증 화면 좌측 브랜드 영역 (PC·태블릿)
- * 블루 그라데이션 면 위에 "서로를 도는 시간" 3D 오브젝트(메인과 같은 TimeOrbit)를 크게 두고,
+ * 블루 그라데이션 면 위에 "서로를 도는 시간" 브랜드 그래픽(STEP 18, auth/time-exchange-orbit)을 크게 두고,
  * 아래에 슬로건. 실제 수치가 없으므로 성과 숫자는 넣지 않는다.
  */
 export function AuthBrandPanel() {
@@ -29,8 +30,10 @@ export function AuthBrandPanel() {
         <Logo href="/" inverse size={32} />
 
         <div className="relative my-auto flex flex-col py-8">
-          <TimeOrbit className="relative mx-auto w-[min(100%,340px)] intro lg:w-[min(100%,440px)]" />
-          <div className="intro mt-4 [--d:200ms]">
+          <div className="intro relative mx-auto w-full max-w-[460px] overflow-hidden rounded-xl shadow-[0_30px_80px_-30px_rgb(10_25_90/0.6)] ring-1 ring-white/15">
+            <Image src={BRAND.authOrbit.src} alt="" aria-hidden loading="eager" placeholder="blur" sizes="(min-width: 1024px) 460px, 40vw" className="h-auto w-full" />
+          </div>
+          <div className="intro mt-8 [--d:200ms]">
             <h2 className="text-[clamp(1.75rem,2.8vw,2.75rem)] leading-[1.25] font-bold tracking-[-0.035em]">
               당신의 시간이,
               <br />

@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException } from '@nes
 import { GroupService, displayStatus } from './group.service.js';
 import { CommunityEvents } from './community.events.js';
 import type { GroupRepository } from '../../repository/community/group.repository.js';
-import type { CommunityImageStorage } from './community-image.storage.js';
+import type { MediaStorage } from '../upload/media-storage.service.js';
 import { addDays, dateKeyToDbDate, todayKst } from '../../common/util/kst-time.util.js';
 
 const today = todayKst();
@@ -35,7 +35,7 @@ function setup(over: Record<string, unknown> = {}) {
   const events = new CommunityEvents();
   const notified: { groupId: number; memberIds: number[] }[] = [];
   events.on('group.updated', (e) => notified.push(e));
-  const service = new GroupService(repo as unknown as GroupRepository, {} as CommunityImageStorage, events);
+  const service = new GroupService(repo as unknown as GroupRepository, {} as MediaStorage, events);
   return { service, repo, notified };
 }
 

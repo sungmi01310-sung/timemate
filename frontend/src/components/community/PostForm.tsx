@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BadgeCheck, ImagePlus, X } from "lucide-react";
-import { Button, ConfirmModal, Input, Select, Tabs, Textarea } from "@/components/common";
+import { Button, ConfirmModal, Input, Select, Tabs, Textarea, UploadProgress } from "@/components/common";
 import { FormAlert } from "@/components/auth/AuthUI";
-import { checkImageFile } from "@/components/talents/form/talentFormModel";
 import { ApiError } from "@/lib/api/client";
 import { createPost, deletePendingImage, getReviewableTrades, updatePost, uploadPostImage } from "@/lib/api/community";
 import { useAsync } from "@/lib/useAsync";
+import { useImageUpload } from "@/lib/useImageUpload";
 import { cx } from "@/lib/format";
 import {
   POST_CATEGORIES,
@@ -55,7 +55,9 @@ export function PostForm({ initial }: { initial?: PostEdit }) {
   const [tab, setTab] = useState<"write" | "preview">("write");
   const [errors, setErrors] = useState<Errors>({});
   const [serverError, setServerError] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(0);
+  // 업로드 → 서버 검사 → 첨부 대기 이미지 등록. 여러 장은 한 장씩 차례로 (진행률·취소·재시도는 useImageUpload)
+  const up = useImageUpload("COMMUNITY", (file, opts) => uploadPostImage(file, "COMMUNITY", opts));
+  const uploading = up.busy;
   const [submitting, setSubmitting] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [leaveTo, setLeaveTo] = useState<string | null>(null);
@@ -101,25 +103,20 @@ export function PostForm({ initial }: { initial?: PostEdit }) {
     const room = POST_LIMITS.images - images.length;
     const picked = Array.from(files).slice(0, room);
     if (files.length > room) toast.info(`이미지는 최대 ${POST_LIMITS.images}장까지 첨부할 수 있어요.`);
-    for (const file of picked) {
-      const err = checkImageFile(file);
-      if (err) {
-        toast.error(err);
-        continue;
-      }
-      setUploading((n) => n + 1);
-      try {
-        const img = await uploadPostImage(file);
-        setImages((list) => [...list, img]);
-        patch({});
-        setForm((f) => ({ ...f, imageIds: [...f.imageIds, img.id] }));
-      } catch (e) {
-        toast.error(e instanceof ApiError ? e.message : "이미지를 올리지 못했어요.");
-      } finally {
-        setUploading((n) => n - 1);
-      }
-    }
     if (fileRef.current) fileRef.current.value = "";
+    for (const file of picked) {
+      // 실패·취소하면 멈춘다 — 안내와 다시 시도 버튼은 UploadProgress 에 남는다
+      if (!addImage(await up.start(file))) break;
+    }
+  };
+
+  const addImage = (img: PostImage | null) => {
+    if (!img) return false;
+    setImages((list) => [...list, img]);
+    patch({});
+    setForm((f) => ({ ...f, imageIds: [...f.imageIds, img.id] }));
+    up.reset();
+    return true;
   };
 
   const removeImage = (img: PostImage) => {
@@ -286,10 +283,11 @@ export function PostForm({ initial }: { initial?: PostEdit }) {
                     <ImagePlus size={20} aria-hidden />
                     {uploading ? "올리는 중…" : "추가"}
                   </span>
-                  <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" onChange={(e) => void onPickImages(e.target.files)} />
+                  <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" onChange={(e) => void onPickImages(e.target.files)} disabled={uploading} />
                 </label>
               )}
             </div>
+            <UploadProgress state={up.state} onCancel={up.cancel} onRetry={() => void up.retry().then(addImage)} className="mt-2 max-w-sm" />
           </div>
 
           <div className="flex flex-col gap-2">
@@ -349,7 +347,7 @@ export function PostForm({ initial }: { initial?: PostEdit }) {
         <Button type="button" variant="secondary" onClick={() => (dirty ? setLeaveTo(editing ? `/community/${initial.id}` : "/community") : router.back())} disabled={submitting}>
           취소
         </Button>
-        <Button type="submit" fullWidth loading={submitting} disabled={submitting || uploading > 0} className="lg:ml-auto lg:w-40">
+        <Button type="submit" fullWidth loading={submitting} disabled={submitting || uploading} className="lg:ml-auto lg:w-40">
           {editing ? "수정 완료" : "등록하기"}
         </Button>
       </div>

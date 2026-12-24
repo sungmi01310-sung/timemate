@@ -11,7 +11,8 @@ import {
 } from '@nestjs/common';
 import { MemberStatus, PostCategory, Prisma } from '@prisma/client';
 import { PostRepository, type PostWithSummary } from '../../repository/community/post.repository.js';
-import { CommunityImageStorage } from './community-image.storage.js';
+import { MediaStorage } from '../upload/media-storage.service.js';
+import { FILE_REF, POST_IMAGE_PURPOSES } from '../../config/upload.constants.js';
 import { CommunityCacheService } from './community-cache.service.js';
 import type { CreatePostDTO, MyActivityQuery, PostListQuery, UpdatePostDTO } from '../../domain/dto/community.dto.js';
 import type {
@@ -50,7 +51,7 @@ export type Viewer = { memberId?: number; ip?: string };
 export class PostService {
   constructor(
     private readonly postRepository: PostRepository,
-    private readonly imageStorage: CommunityImageStorage,
+    private readonly imageStorage: MediaStorage,
     private readonly cache: CommunityCacheService,
     private readonly events: CommunityEvents,
   ) {}
@@ -254,16 +255,22 @@ export class PostService {
 
   // ───────────────────────── 이미지 ─────────────────────────
 
-  async uploadImage(memberId: number, file: UploadedImageFile | undefined): Promise<PostImageResponse> {
+  /**
+   * 게시글·모임·챌린지 이미지 준비 — PostImage(첨부 전) 를 만들고 id 를 돌려준다 (이후 흐름은 기존 그대로)
+   * STEP 16 — fileId: 직접 업로드로 검증된 파일 연결 / 없으면 기존 multipart 파일을 같은 규칙으로 검증해 저장
+   */
+  async uploadImage(memberId: number, file: UploadedImageFile | undefined, fileId?: string): Promise<PostImageResponse> {
     if ((await this.postRepository.countPendingImages(memberId)) >= COMMUNITY_PENDING_IMAGE_MAX) {
       throw new BadRequestException('글에 첨부되지 않은 이미지가 너무 많아요. 작성 중인 글을 등록하거나 이미지를 삭제해 주세요.');
     }
-    const path = await this.imageStorage.save(file);
+    const path = fileId
+      ? await this.imageStorage.claim(memberId, fileId, POST_IMAGE_PURPOSES, FILE_REF.POST_IMAGE, null)
+      : await this.imageStorage.saveDirect(memberId, 'COMMUNITY', file, FILE_REF.POST_IMAGE, null);
     try {
       const image = await this.postRepository.createImage(memberId, path);
       return { id: image.id, url: this.imageStorage.toPublicUrl(image.path) ?? '' };
     } catch (e) {
-      await this.imageStorage.remove(path); // DB 저장 실패 시 파일도 정리
+      await this.imageStorage.unclaim(path); // DB 저장 실패 → 연결 해제 (정리 작업이 삭제)
       throw e;
     }
   }

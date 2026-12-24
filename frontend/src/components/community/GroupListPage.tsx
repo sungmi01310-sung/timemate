@@ -9,6 +9,7 @@ import { useAsync } from "@/lib/useAsync";
 import { CATEGORIES, type CategoryId } from "@/types";
 import { useAuthStore } from "@/store/authStore";
 import { ListHero, chipActive } from "./ListHero";
+import { BRAND } from "@/lib/brandImages";
 import { GroupCard } from "./GroupCard";
 
 /** 모임 목록 — 조건은 URL 쿼리 (category / status / q / page) */
@@ -66,7 +67,7 @@ export function GroupListPage() {
     <div className="-mt-6 -mb-16 bg-surface pb-16 md:-mt-8 lg:-mt-10">
       <ListHero
         title="혼자보다 함께, 더 멀리 성장해요."
-        image="/images/timemate/community/groups-hero.webp"
+        image={BRAND.groupHero}
         desc="관심사가 비슷한 메이트를 만나 새로운 배움을 시작해 보세요."
         action={
           <Button href={createHref} leftIcon={<Plus size={18} />}>

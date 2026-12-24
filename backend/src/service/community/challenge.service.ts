@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { ChallengeParticipantStatus, Prisma } from '@prisma/client';
 import { ChallengeRepository, type ChallengeRow } from '../../repository/community/challenge.repository.js';
-import { CommunityImageStorage } from './community-image.storage.js';
+import { MediaStorage } from '../upload/media-storage.service.js';
 import { CommunityEvents } from './community.events.js';
 import type { ChallengeListQuery, CheckInDTO, CreateChallengeDTO } from '../../domain/dto/challenge.dto.js';
 import type { MyActivityQuery, MyChallengeQuery } from '../../domain/dto/community.dto.js';
@@ -37,7 +37,7 @@ export const progressPercent = (count: number, target: number) => Math.min(100, 
 export class ChallengeService {
   constructor(
     private readonly challengeRepository: ChallengeRepository,
-    private readonly imageStorage: CommunityImageStorage,
+    private readonly imageStorage: MediaStorage,
     private readonly events: CommunityEvents,
   ) {}
 

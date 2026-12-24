@@ -36,6 +36,18 @@ export class ChatBookingBriefResponse {
   meetingType: MeetingType;
 }
 
+/** STEP 16 — 채팅 이미지 첨부 (비공개: url 은 GET /uploads/{id} 로 받는 5분 서명 URL) */
+export class ChatAttachmentResponse {
+  @ApiProperty({ example: '3f2c9a4e-1b7d-4c55-9e1a-6f1c2b3d4e5f', description: '파일 ID — GET /api/uploads/{id} 로 조회 URL 을 받는다' })
+  id: string;
+
+  @ApiPropertyOptional({ example: 1280, nullable: true })
+  width: number | null;
+
+  @ApiPropertyOptional({ example: 960, nullable: true })
+  height: number | null;
+}
+
 export class ChatMessageResponse {
   @ApiProperty({ example: 105, description: '자동 증가 id — 정렬·커서·읽음 기준' })
   id: number;
@@ -57,6 +69,9 @@ export class ChatMessageResponse {
 
   @ApiPropertyOptional({ nullable: true, description: 'SYSTEM 메시지의 { bookingId, from, to, reason, actorId }' })
   systemPayload: Record<string, unknown> | null;
+
+  @ApiPropertyOptional({ type: ChatAttachmentResponse, nullable: true, description: 'IMAGE 메시지의 첨부 (STEP 16)' })
+  attachment: ChatAttachmentResponse | null;
 
   @ApiProperty({ example: '2026-12-18T10:00:00+09:00' })
   createdAt: string;

@@ -3,7 +3,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ImagePlus, SendHorizontal } from "lucide-react";
 import { CHAT_MESSAGE_MAX, TYPING_THROTTLE_MS } from "@/lib/chat/policy";
+import { UploadProgress } from "@/components/common";
+import { uploadFile, UPLOAD_TYPES } from "@/lib/api/upload";
 import { cx } from "@/lib/format";
+import { useImageUpload } from "@/lib/useImageUpload";
 import { sendMessage, sendTyping } from "@/store/chatStore";
 import { toast } from "@/store/toastStore";
 
@@ -17,7 +20,7 @@ const CLIENT_WINDOW_MS = 10_000;
  * - 한글 조합 중(IME)에는 Enter 로 전송하지 않는다 → 마지막 글자가 두 번 전송되는 문제 방지
  * - 1000자 제한, 공백만은 전송 불가
  * - 입력 중 이벤트는 3초에 한 번만 보내고, 멈추면 stop
- * - 이미지 첨부는 파일 저장소가 없어 제공하지 않는다 (비활성 버튼 + 준비 중 안내)
+ * - 이미지(STEP 16): 저장소에 직접 올리고 서버 검사가 끝난 뒤, 소켓으로는 파일 ID 만 보낸다 (파일 내용은 소켓으로 보내지 않음)
  */
 export function ChatInput({ roomId, disabled, disabledReason, offline }: { roomId: number; disabled: boolean; disabledReason?: string; offline: boolean }) {
   const [text, setText] = useState("");
@@ -25,6 +28,10 @@ export function ChatInput({ roomId, disabled, disabledReason, offline }: { roomI
   const lastTyping = useRef(0);
   const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sentAt = useRef<number[]>([]);
+  const fileRef = useRef<HTMLInputElement>(null);
+  /** 보낼 이미지 원본 — 내 화면 미리보기용 (서버로 가는 것은 저장소 업로드뿐) */
+  const pickedFile = useRef<File | null>(null);
+  const up = useImageUpload("CHAT", (file, opts) => uploadFile("CHAT", file, { ...opts, chatRoomId: roomId }));
 
   const trimmed = text.trim();
   const over = text.length > CHAT_MESSAGE_MAX;
@@ -85,6 +92,22 @@ export function ChatInput({ roomId, disabled, disabledReason, offline }: { roomI
     ref.current?.focus();
   };
 
+  /** 이미지 업로드가 끝나면(서버 검사 완료) 이미지 메시지로 보낸다 */
+  const sendImage = (uploaded: Awaited<ReturnType<typeof uploadFile>> | null) => {
+    if (!uploaded) return; // 실패·취소 — 안내와 다시 시도는 UploadProgress
+    sendMessage(roomId, "", {
+      attachment: { id: uploaded.id, width: uploaded.width, height: uploaded.height },
+      localPreviewUrl: pickedFile.current ? URL.createObjectURL(pickedFile.current) : undefined,
+    });
+    up.reset();
+  };
+  const pickImage = async (file: File | undefined) => {
+    if (fileRef.current) fileRef.current.value = "";
+    if (!file || disabled) return;
+    pickedFile.current = file;
+    sendImage(await up.start(file));
+  };
+
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key !== "Enter" || e.shiftKey) return;
     // 조합 중 Enter(keyCode 229 포함)는 글자 확정용 → 전송하지 않는다
@@ -103,17 +126,19 @@ export function ChatInput({ roomId, disabled, disabledReason, offline }: { roomI
     >
       {disabled && disabledReason && <p className="mb-2 text-caption text-fg-muted">{disabledReason}</p>}
       {!disabled && offline && <p className="mb-2 text-caption text-warning">연결이 끊겨 있어요. 다시 연결되면 보낼 수 있어요.</p>}
+      <UploadProgress state={up.state} onCancel={up.cancel} onRetry={() => void up.retry().then(sendImage)} className="mb-2" />
       <div className="flex items-end gap-2">
-        {/* 이미지 첨부: 파일 저장소(업로드 API)가 없어 비활성 — 준비 중임을 그대로 알린다 */}
         <button
           type="button"
-          disabled
-          title="이미지 첨부는 준비 중이에요"
-          aria-label="이미지 첨부 (준비 중)"
-          className="flex size-11 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-fg-disabled max-sm:hidden"
+          disabled={disabled || offline || up.busy}
+          onClick={() => fileRef.current?.click()}
+          title="사진 보내기 (JPG·PNG·WEBP, 10MB 이하)"
+          aria-label="사진 보내기"
+          className="flex size-11 shrink-0 items-center justify-center rounded-full text-fg-secondary transition-colors hover:bg-gray-100 hover:text-point disabled:cursor-not-allowed disabled:text-fg-disabled disabled:hover:bg-transparent"
         >
           <ImagePlus size={20} aria-hidden />
         </button>
+        <input ref={fileRef} type="file" accept={UPLOAD_TYPES.join(",")} className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => void pickImage(e.target.files?.[0])} />
         <label className="sr-only" htmlFor={`chat-input-${roomId}`}>
           메시지 입력 (Enter 전송, Shift+Enter 줄바꿈)
         </label>

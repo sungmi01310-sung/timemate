@@ -1,5 +1,6 @@
 import type { CategoryId, User } from "@/types";
 import { API_BASE_URL, apiFetch, type ApiResponse } from "./client";
+import { uploadFile, type UploadOptions } from "./upload";
 
 /**
  * [API] 인증 · 회원 — NestJS /api/auth/*, /api/members/*
@@ -26,6 +27,8 @@ export interface Member {
   region: string | null;
   meetingPreference: MeetingPreference | null;
   memberCreatedAt: string;
+  /** STEP 16 — 이메일 인증 여부 (미인증이어도 이용 제한 없음, 거래 안내 메일만 받지 않는다) */
+  emailVerified: boolean;
 }
 
 export type MeetingPreference = "ONLINE" | "OFFLINE" | "BOTH";
@@ -93,6 +96,10 @@ export const authApi = {
   forgotPassword: (memberEmail: string) => post("/auth/forgot-password", { memberEmail }),
   verifyResetToken: (token: string) =>
     apiFetch<ApiResponse<{ valid: boolean }>>(`/auth/reset-password/verify?token=${encodeURIComponent(token)}`),
+  /** 인증 메일 (재)발송 — 로그인 필요. 60초에 한 번, 1시간 5번까지 */
+  requestEmailVerification: () => post<{ alreadyVerified: boolean; cooldownSeconds: number }>("/auth/email-verification"),
+  /** 메일 링크의 일회용 토큰으로 인증 — 로그인 불필요 */
+  confirmEmailVerification: (token: string) => post("/auth/email-verification/confirm", { token }),
   resetPassword: (token: string, newPassword: string, newPasswordConfirm: string) =>
     post("/auth/reset-password", { token, newPassword, newPasswordConfirm }),
   /** 비밀번호 변경 — 성공하면 다른 기기는 모두 로그아웃, 이 기기는 새 쿠키로 유지 */
@@ -140,10 +147,10 @@ export const memberApi = {
   updateSettings: (input: SettingsInput) => apiFetch<ApiResponse<MemberSettings>>("/members/me/settings", { method: "PATCH", body: JSON.stringify(input) }),
   updateProfile: (input: ProfileInput) => apiFetch<ApiResponse<Member>>("/members/me/profile", { method: "PATCH", body: JSON.stringify(input) }),
   /** multipart/form-data, 필드명 image (JPG·PNG·WEBP, 5MB) */
-  uploadProfileImage: (file: File) => {
-    const form = new FormData();
-    form.append("image", file);
-    return apiFetch<ApiResponse<Member>>("/members/me/profile-image", { method: "PUT", body: form });
+  /** 저장소에 직접 올린 뒤(uploadFile) fileId 만 연결한다 */
+  uploadProfileImage: async (file: File, opts?: UploadOptions) => {
+    const uploaded = await uploadFile("PROFILE", file, opts);
+    return apiFetch<ApiResponse<Member>>("/members/me/profile-image", { method: "PUT", body: JSON.stringify({ fileId: uploaded.id }) });
   },
   removeProfileImage: () => apiFetch<ApiResponse<Member>>("/members/me/profile-image", { method: "DELETE" }),
   saveOnboarding: (input: OnboardingInput) =>

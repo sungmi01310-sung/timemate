@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { TalentController } from '../../controller/talent/talent.controller.js';
 import { TalentRepository } from '../../repository/talent/talent.repository.js';
 import { TalentService } from '../../service/talent/talent.service.js';
-import { TalentImageStorage } from '../../service/talent/talent-image.storage.js';
 import { TalentBookmarkService } from '../../service/talent/talent-bookmark.service.js';
 
 /**
@@ -11,7 +10,7 @@ import { TalentBookmarkService } from '../../service/talent/talent-bookmark.serv
  */
 @Module({
   controllers: [TalentController],
-  providers: [TalentRepository, TalentService, TalentImageStorage, TalentBookmarkService],
-  exports: [TalentRepository, TalentService, TalentImageStorage],
+  providers: [TalentRepository, TalentService, TalentBookmarkService],
+  exports: [TalentRepository, TalentService],
 })
 export class TalentModule {}

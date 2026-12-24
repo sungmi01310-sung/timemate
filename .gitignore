@@ -11,3 +11,7 @@ next-env.d.ts
 
 # 업로드된 이미지 (로컬 저장소, 커밋하지 않음)
 backend/uploads/
+
+# STEP 16 로컬 저장소 드라이버 객체 (staging·비공개 채팅 이미지 포함) / 개발용 메일함
+backend/storage/
+backend/.mail-outbox/

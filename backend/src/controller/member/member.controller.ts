@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { PROFILE_IMAGE_MAX_BYTES } from '../../config/member.constants.js';
+import { AttachFileDTO } from '../../domain/dto/upload.dto.js';
 import type { UploadedImageFile } from '../../type/upload.type.js';
 import { TalentService } from '../../service/talent/talent.service.js';
 import { TalentSummaryResponse } from '../../domain/response/talent.response.js';
@@ -152,14 +153,16 @@ export class MemberController {
   @ApiOperation({
     summary: '프로필 이미지 업로드·교체',
     description:
-      'multipart/form-data 의 image 필드. JPG·PNG·WEBP, 최대 5MB. 파일 내용으로 형식을 검사합니다.',
+      'STEP 16: JSON { fileId } — POST /uploads/presigned-url(purpose=PROFILE) → 업로드 → complete 후 연결 (권장). ' +
+      '하위 호환: multipart/form-data 의 image 필드. 두 방식 모두 서버가 디코딩·재인코딩(WEBP, EXIF 제거)한 이미지만 저장합니다.',
   })
-  @ApiConsumes('multipart/form-data')
+  @ApiConsumes('application/json', 'multipart/form-data')
   @ApiBody({
     schema: {
-      type: 'object',
-      required: ['image'],
-      properties: { image: { type: 'string', format: 'binary' } },
+      oneOf: [
+        { type: 'object', required: ['fileId'], properties: { fileId: { type: 'string', format: 'uuid', description: 'STEP 16 직접 업로드 후 complete 된 파일 ID (application/json)' } } },
+        { type: 'object', required: ['image'], properties: { image: { type: 'string', format: 'binary', description: '하위 호환 — multipart/form-data' } } },
+      ],
     },
   })
   @ApiWrappedResponse(
@@ -183,11 +186,12 @@ export class MemberController {
   async uploadProfileImage(
     @CurrentMember() member: AuthMember,
     @UploadedFile() file: UploadedImageFile | undefined,
+    @Body() body: AttachFileDTO,
   ) {
     return new ApiResponse(
       true,
       '프로필 이미지가 저장되었습니다.',
-      await this.memberService.replaceProfileImage(member.id, file),
+      await this.memberService.replaceProfileImage(member.id, file, body.fileId),
     );
   }
 

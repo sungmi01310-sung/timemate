@@ -4,7 +4,14 @@
  */
 import type { BookingStatus } from "@/lib/booking/policy";
 
-export type ChatMessageType = "TEXT" | "SYSTEM";
+export type ChatMessageType = "TEXT" | "IMAGE" | "SYSTEM";
+
+/** 채팅 이미지 (STEP 16) — 비공개 파일. 보여 줄 때마다 GET /uploads/{id} 로 짧게 유효한 주소를 받는다 */
+export interface ChatAttachment {
+  id: string;
+  width: number | null;
+  height: number | null;
+}
 
 export interface ChatMessage {
   id: number;
@@ -15,6 +22,8 @@ export interface ChatMessage {
   content: string;
   /** 내가 보낸 메시지에만 채워진다 */
   clientMessageId: string | null;
+  /** IMAGE 일 때만 */
+  attachment?: ChatAttachment | null;
   systemPayload: { bookingId?: number; from?: BookingStatus | null; to?: BookingStatus; reason?: string | null } | null;
   createdAt: string;
 }
@@ -71,6 +80,7 @@ export type ChatErrorCode =
   | "VALIDATION"
   | "MESSAGE_TOO_LONG"
   | "MESSAGE_CONFLICT"
+  | "ATTACHMENT_INVALID"
   | "RATE_LIMITED"
   | "ROOM_CLOSED"
   | "DATABASE_ERROR"
@@ -113,7 +123,7 @@ export interface ClientToServerEvents {
   "chat:join": (p: { roomId: number }, ack: (r: ChatAck<ChatJoinedEvent>) => void) => void;
   "chat:leave": (p: { roomId: number }, ack: (r: ChatAck<{ roomId: number }>) => void) => void;
   "message:send": (
-    p: { roomId: number; content: string; clientMessageId: string },
+    p: { roomId: number; content: string; clientMessageId: string; attachmentId?: string },
     ack: (r: ChatAck<{ message: ChatMessage; duplicate: boolean }>) => void,
   ) => void;
   "message:read": (p: { roomId: number; lastReadMessageId: number }, ack: (r: ChatAck<{ lastReadMessageId: number | null; unreadTotal: number }>) => void) => void;
@@ -137,4 +147,6 @@ export interface UiMessage extends Omit<ChatMessage, "id"> {
    * 재연결되면 같은 clientMessageId 로 자동 재전송한다 (이미 저장됐으면 서버가 기존 메시지를 돌려줌)
    */
   uncertain?: boolean;
+  /** 전송 전 내 화면에서만 쓰는 미리보기 (브라우저 object URL — 서버로 보내지 않음) */
+  localPreviewUrl?: string;
 }

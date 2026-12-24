@@ -1,12 +1,14 @@
 "use client";
 
 import { useRef } from "react";
+import Image from "next/image";
+import { BRAND } from "@/lib/brandImages";
 import { useParallax } from "@/components/home/motion";
 
 /**
  * SECTION 01. Brand Hero — "당신의 시간이, 누군가의 가능성이 됩니다."
- * 비대칭으로 어긋난 세 줄의 대형 타이포 + 두 개의 구(나의 시간 · 누군가의 시간)와 그 둘을 잇는 궤도.
- * 스크롤하면 두 구가 서로를 향해 다가가고 궤도가 돈다(--sy). 장식 그래픽은 aria-hidden.
+ * 비대칭으로 어긋난 세 줄의 대형 타이포 + 오른쪽으로 크게 걸친 블루 연결 그래픽(STEP 18 이미지 패키지).
+ * 스크롤하면 그래픽이 살짝 떠오른다(--sy). 장식 그래픽은 aria-hidden.
  */
 export function AboutHero() {
   const ref = useRef<HTMLElement>(null);
@@ -21,41 +23,11 @@ export function AboutHero() {
       {/* 배경 빛 */}
       <div aria-hidden className="absolute top-[-20%] right-[-10%] -z-20 size-[80vw] max-w-[1200px] rounded-full bg-[radial-gradient(circle,rgb(96_184_242/0.2),transparent_62%)]" />
 
-      {/* 브랜드 오브젝트 */}
+      {/* 브랜드 그래픽 (STEP 18, about/hero-brand) — 오른쪽으로 크게 걸치고, 스크롤하면 살짝 떠오른다(--sy). 장식이므로 alt 없음 */}
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-        {/* 궤도: 두 구를 잇는 기울어진 타원, 스크롤에 따라 회전 */}
-        {/* 바깥 요소 = 등장 애니메이션, 안쪽 요소 = 스크롤 연동 (transform 이 서로 덮어쓰지 않도록 분리) */}
-        <div className="intro absolute top-[4%] right-[-30%] w-[150vw] max-w-[1500px] [--d:200ms] md:top-[-6%] md:right-[-8%] md:w-[92vw]">
-        <svg
-          viewBox="0 0 1000 1000"
-          className="w-full"
-          style={{ transform: "rotate(calc(-14deg + var(--sy, 0) * 22deg))", transition: "transform 500ms cubic-bezier(0.2,0.7,0.1,1)" }}
-        >
-          <defs>
-            <linearGradient id="about-orbit" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stopColor="#3867ED" stopOpacity="0.9" />
-              <stop offset="0.5" stopColor="#60B8F2" stopOpacity="0.7" />
-              <stop offset="1" stopColor="#60B8F2" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          <ellipse cx="500" cy="500" rx="470" ry="200" fill="none" stroke="url(#about-orbit)" strokeWidth="3" />
-          <ellipse cx="500" cy="500" rx="400" ry="160" fill="none" stroke="#3867ED" strokeOpacity="0.12" strokeWidth="1.5" strokeDasharray="4 10" />
-        </svg>
-        </div>
-
-        {/* 큰 구: 나의 시간 */}
-        <div className="intro absolute top-[6%] right-[-18%] aspect-square w-[78vw] max-w-[560px] [--d:100ms] md:top-[8%] md:right-[6%] md:w-[38vw]">
-          <div className="size-full" style={{ transform: "translate(calc(var(--sy, 0) * 60px), calc(var(--sy, 0) * -90px))" }}>
-          <div className="relative size-full animate-float rounded-full bg-[radial-gradient(circle_at_32%_26%,#ffffff_0%,#d7ecfd_14%,#7cc4f5_40%,#3f72ee_72%,#2847b8_100%)] shadow-[inset_-30px_-44px_90px_rgb(20_40_140/0.4),inset_26px_28px_60px_rgb(255_255_255/0.55),0_60px_120px_-40px_rgb(56_103_237/0.6)]">
-            <div className="absolute top-[12%] left-[20%] h-[20%] w-[32%] -rotate-[24deg] rounded-full bg-white/55 blur-lg" />
-          </div>
-          </div>
-        </div>
-
-        {/* 작은 구: 누군가의 시간 — 스크롤하면 큰 구 쪽으로 다가간다 */}
-        <div className="intro absolute bottom-[30%] left-[58%] aspect-square w-[30vw] max-w-[260px] [--d:300ms] md:bottom-[16%] md:left-[44%] md:w-[17vw]">
-          <div className="size-full" style={{ transform: "translate(calc(var(--sy, 0) * -140px), calc(var(--sy, 0) * 120px))" }}>
-          <div className="size-full animate-float-alt rounded-full bg-[radial-gradient(circle_at_32%_26%,#ffffff_0%,#e3f3fe_20%,#9bd5f8_52%,#5aa9ef_86%,#3d7ee9_100%)] shadow-[inset_-16px_-22px_44px_rgb(20_40_140/0.28),inset_14px_14px_30px_rgb(255_255_255/0.6),0_40px_80px_-30px_rgb(56_103_237/0.5)]" />
+        <div className="intro absolute top-[2%] right-[-38%] w-[150vw] [--d:100ms] md:top-[6%] md:right-[-10%] md:w-[86vw] md:max-w-[1500px]">
+          <div style={{ transform: "translateY(calc(var(--sy, 0) * -80px))", transition: "transform 500ms cubic-bezier(0.2,0.7,0.1,1)" }}>
+            <Image src={BRAND.aboutHero.src} alt="" loading="eager" fetchPriority="high" placeholder="blur" sizes="(min-width: 768px) 86vw, 150vw" className="h-auto w-full mix-blend-multiply [mask-image:radial-gradient(ellipse_68%_72%_at_58%_50%,#000_52%,transparent_100%)]" />
           </div>
         </div>
       </div>

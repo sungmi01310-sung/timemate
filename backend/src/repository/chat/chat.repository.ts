@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { ChatMessageType, Prisma } from '@prisma/client';
+import { ChatMessageType, FilePurpose, FileStatus, Prisma } from '@prisma/client';
+import { ChatError } from '../../type/chat.type.js';
+import { FILE_REF } from '../../config/upload.constants.js';
 import { PrismaService } from '../../service/prisma/prisma.service.js';
 
 const MEMBER_BRIEF = {
@@ -43,6 +45,8 @@ export const MESSAGE_SELECT = {
   clientMessageId: true,
   systemPayload: true,
   createdAt: true,
+  // STEP 16 — 이미지 첨부 (조회 URL 은 응답 때 만들지 않고, 클라이언트가 GET /uploads/{id} 로 짧은 서명 URL 을 받는다)
+  attachment: { select: { publicId: true, width: true, height: true } },
 } satisfies Prisma.ChatMessageSelect;
 
 export type MessageRow = Prisma.ChatMessageGetPayload<{
@@ -149,19 +153,41 @@ export class ChatRepository {
     senderId: number,
     content: string,
     clientMessageId: string,
+    attachmentPublicId?: string,
   ) {
     return this.prisma.$transaction(async (tx) => {
       await lockRoom(tx, roomId);
+      // STEP 16 — 첨부: 내가 이 방에 올려 검증까지 끝난, 아직 보내지 않은 이미지만 (조건부 UPDATE → 같은 파일을 두 메시지에 쓸 수 없음)
+      let attachmentId: number | null = null;
+      if (attachmentPublicId) {
+        const claimed = await tx.fileAsset.updateMany({
+          where: {
+            publicId: attachmentPublicId,
+            ownerId: senderId,
+            purpose: FilePurpose.CHAT,
+            chatRoomId: roomId,
+            status: FileStatus.VERIFIED,
+            refType: null,
+          },
+          data: { refType: FILE_REF.CHAT_MESSAGE },
+        });
+        if (claimed.count !== 1) {
+          throw new ChatError('ATTACHMENT_INVALID', '보낼 수 없는 이미지예요. 사진을 다시 선택해 주세요.');
+        }
+        attachmentId = (await tx.fileAsset.findUniqueOrThrow({ where: { publicId: attachmentPublicId }, select: { id: true } })).id;
+      }
       const message = await tx.chatMessage.create({
         data: {
           roomId,
           senderId,
-          type: ChatMessageType.TEXT,
+          type: attachmentId ? ChatMessageType.IMAGE : ChatMessageType.TEXT,
           content,
           clientMessageId,
+          attachmentId,
         },
         select: MESSAGE_SELECT,
       });
+      if (attachmentId) await tx.fileAsset.update({ where: { id: attachmentId }, data: { refId: message.id } });
       await tx.chatRoom.updateMany({
         where: {
           id: roomId,

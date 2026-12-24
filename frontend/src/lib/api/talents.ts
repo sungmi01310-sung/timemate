@@ -17,6 +17,7 @@
 import type { CategoryId, Talent, TalentDetail, TradeMode, User } from "@/types";
 import { toQueryString, type TalentQuery } from "@/lib/talentQuery";
 import { apiFetch, type ApiResponse } from "./client";
+import { uploadFile, type UploadOptions } from "./upload";
 
 /* ── 서버 응답 타입 (backend/src/domain/response/talent.response.ts) ── */
 
@@ -298,10 +299,12 @@ export async function getSavedTalents(page = 1, pageSize = 12) {
 }
 
 /** 대표 이미지 업로드 — multipart/form-data, 필드명 image */
-export async function uploadTalentImage(id: string, file: File) {
-  const form = new FormData();
-  form.append("image", file);
-  return toDetail((await apiFetch<ApiResponse<ApiTalentDetail>>(`/talents/${id}/image`, { method: "PUT", body: form })).data);
+/** 대표 이미지 — 저장소에 직접 올린 뒤(uploadFile) fileId 만 연결한다 */
+export async function uploadTalentImage(id: string, file: File, opts?: UploadOptions) {
+  const uploaded = await uploadFile("TALENT", file, opts);
+  return toDetail(
+    (await apiFetch<ApiResponse<ApiTalentDetail>>(`/talents/${id}/image`, { method: "PUT", body: JSON.stringify({ fileId: uploaded.id }) })).data,
+  );
 }
 
 export const removeTalentImage = async (id: string) => toDetail(await send<ApiTalentDetail>("DELETE", `/talents/${id}/image`));

@@ -4,7 +4,7 @@ import { BookingStatus, ChallengeParticipantStatus, MemberStatus, StudyGroupStat
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RedisService } from '../redis/redis.service.js';
 import { WalletService } from '../wallet/wallet.service.js';
-import { ProfileImageStorage } from '../member/profile-image.storage.js';
+import { MediaStorage } from '../upload/media-storage.service.js';
 import { MemberRepository } from '../../repository/member/member.repository.js';
 import { AuthService } from './auth.service.js';
 import { dateKeyToDbDate, todayKst } from '../../common/util/kst-time.util.js';
@@ -37,7 +37,7 @@ export class WithdrawalService {
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
     private readonly wallet: WalletService,
-    private readonly profileImages: ProfileImageStorage,
+    private readonly profileImages: MediaStorage,
     private readonly memberRepository: MemberRepository,
     private readonly authService: AuthService,
   ) {}

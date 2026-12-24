@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
+import { BRAND } from "@/lib/brandImages";
 import { ArrowUpRight, Flag, MessagesSquare, PenLine, SearchX, Users, X } from "lucide-react";
 import { Button, EmptyState, ErrorState, LoadingRegion, Pagination, SearchInput, Select, Skeleton } from "@/components/common";
 import { cx } from "@/lib/format";
@@ -85,9 +87,15 @@ export function CommunityHome() {
               </Button>
             </div>
           </div>
+          <div className="flex flex-col gap-3">
+            {/* 커뮤니티 분위기 사진 (AI 예시 이미지 — 실제 회원 사진 아님). 실제 게시글 사진은 피드에서 그대로 보인다 */}
+            <div className="relative hidden aspect-[16/9] overflow-hidden rounded-xl md:block">
+              <Image src={BRAND.communityHero.src} alt={BRAND.communityHero.alt} fill placeholder="blur" loading="eager" sizes="(min-width: 1024px) 420px, 100vw" className="object-cover" />
+            </div>
           <div className="grid grid-cols-2 gap-3">
             <QuickLink href="/community/groups" icon={<Users size={20} />} title="스터디·모임" desc="같은 관심사 메이트와 함께" tone="bg-pastel text-navy" />
             <QuickLink href="/community/challenges" icon={<Flag size={20} />} title="성장 챌린지" desc="매일 인증하며 목표 달성" tone="bg-tab-active text-white" />
+          </div>
           </div>
         </div>
       </section>

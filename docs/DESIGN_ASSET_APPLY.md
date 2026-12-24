@@ -57,3 +57,39 @@
 - 지갑 내역 없음 일러스트는 신규 회원도 초기 지급 내역이 있어 화면에서 확인하지 못함 (코드만 적용)
 
 기본 사진이 모두 똑같아 보인다는 의견에 따라 카테고리당 후보를 여러 장으로 늘렸다 (재능 목록 첫 화면 기준 서로 다른 사진 3종 이상 확인). 후보가 3장인 음악·운동은 카드가 많으면 반복될 수 있다. 실제 회원이 사진을 올리면 그 사진이 우선한다.
+
+---
+
+# STEP 18 — TIMEMATE_Blue_Assets 42장 반영
+
+원본: `TIMEMATE_Blue_Assets.zip` (ASSET_MAP.json, CLAUDE_CODE_APPLY.md 기준). 경로: `frontend/public/images/timemate-blue/**` (webp, 히어로 1896×830, 나머지 760×504). 모든 이미지가 블루·화이트 톤이고 민트가 없음을 확인했다. 기존 `/images/timemate/` 파일은 지우지 않았다.
+
+## 1. 페이지별 적용
+
+| 화면 | 적용 | 방식 |
+|---|---|---|
+| 메인 히어로 | hero/hero-learning | 왼쪽 문구·오른쪽 큰 사진(비대칭), 왼쪽 마스크 페이드, 첫 화면만 eager |
+| 메인 카테고리 | category/* 8장 | PC: 왼쪽 고정 사진이 hover/focus한 카테고리로 바뀜. 모바일: 행마다 썸네일 |
+| 서비스 소개 히어로 | hero/hero-brand | CSS 구체·궤도 SVG 대신 사용, 가장자리 방사형 페이드 |
+| 서비스 소개 본문 | about/*, talent/*, study/*, challenge/daily-study | 기존 사진 8장 교체 |
+| 로그인·회원가입 | system/auth-orbit | 브랜드 패널의 TimeOrbit 대신 사용. 로그인 로직 변경 없음 |
+| 재능 찾기 | about/learn-together | xl(1280px 이상)에서만 보이는 장식 사진 |
+| 재능 카드 기본 사진 | category·talent·study·community 사진 | 업로드 사진 우선 → 카테고리 사진(블루 우선) → 아이콘 |
+| 커뮤니티 홈 | community/hero | 바로가기 위 사진 (md 이상) |
+| 스터디 모임 / 챌린지 목록 | study/language-club, challenge/daily-study | ListHero를 비대칭 사진 배너로 변경 |
+| Time Coin | timecoin/coin-stack·coin-lock·coin-exchange | 내역 아래에 정책 안내 띠 "Time Coin은 이렇게 움직여요" (카드가 아닌 3단 목록) |
+| 빈 화면 | empty/no-chat, no-schedule, no-results, system/notifications, timecoin/coin-stack | 채팅·캘린더·검색·알림·지갑 빈 화면 |
+
+## 2. 적용하지 않은 것
+
+- AI 그래픽 4장(semantic-search, mutual-matching, embedding, recommendation): AI 검색(STEP 17)이 아직 구현되지 않아서 없는 기능을 알리게 됨. STEP 17 완료 후 적용.
+- 빈 화면 저장·완료·재시도 일러스트: 대응하는 새 이미지가 없어 기존 이미지 유지.
+- 재능 카드(`TalentImage`)는 `<img>` 유지: 업로드 사진이 API 서버(4000)에서 오고 실패 시 대체 로직이 있어서. next/image로 바꾸려면 remotePatterns 설정 변경이 필요해 별도 승인 대상.
+- 메인 Time Coin 섹션·마지막 CTA의 코드로 그린 그래픽(CoinFlip, TimeOrbit)은 유지.
+
+## 3. 검증 (로컬 3100, Chrome headless, 1440/820/390)
+
+- 비회원 8개 화면 + 회원 4개 화면: 깨진 이미지 0, 이미지 404 0, 콘솔 오류 0 (61/0, 수정 후 회원 화면 재실행 21/0)
+- 프론트 tsc · eslint · next build 오류 0
+- CLS: 메인·소개·로그인·코인·채팅 0~0.008. 재능 목록·커뮤니티·모임·챌린지·캘린더·알림의 PC/태블릿은 0.07~0.37로 측정됐다. 원인은 이미지가 아니라 목록 데이터가 늦게 도착해 푸터가 밀리는 것이다(layout-shift 출처: FOOTER). 이미지 반영 전부터 있던 문제로 보고 이번에는 고치지 않았다.
+- 화면 검수 중 소개 히어로와 빈 화면 이미지 배경이 사각형으로 보이는 문제를 찾아 가장자리 마스크로 수정했다.

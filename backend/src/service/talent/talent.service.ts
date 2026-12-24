@@ -6,7 +6,7 @@ import {
   type TalentWithDetail,
   type TalentWithSummary,
 } from '../../repository/talent/talent.repository.js';
-import { TalentImageStorage } from './talent-image.storage.js';
+import { MediaStorage } from '../upload/media-storage.service.js';
 import type { AvailabilityQuery, CreateTalentDTO, TalentSearchQuery, UpdateTalentDTO } from '../../domain/dto/talent.dto.js';
 import type {
   TalentAvailabilityResponse,
@@ -29,6 +29,7 @@ import {
   todayKst,
 } from '../../common/util/kst-time.util.js';
 import type { UploadedImageFile } from '../../type/upload.type.js';
+import { FILE_REF } from '../../config/upload.constants.js';
 import { buildDaySlots, validateWeeklyRules } from '../../common/util/slot.util.js';
 
 const DEFAULT_RANGE_DAYS = 41; // 기본 6주 (달력 두 달 정도)
@@ -43,7 +44,7 @@ const asStringArray = (v: Prisma.JsonValue): string[] => (Array.isArray(v) ? v.f
 export class TalentService {
   constructor(
     private readonly talentRepository: TalentRepository,
-    private readonly imageStorage: TalentImageStorage,
+    private readonly imageStorage: MediaStorage,
   ) {}
 
   // ───────────────────────── 변환 ─────────────────────────
@@ -212,16 +213,21 @@ export class TalentService {
     return this.toDetail(await this.talentRepository.setStatus(id, status), memberId);
   }
 
-  /** 이미지 교체: 새 파일 저장 → DB 반영 → 이전 파일 삭제 (DB 실패 시 새 파일 정리) */
-  async replaceImage(id: number, memberId: number, file: UploadedImageFile | undefined) {
+  /**
+   * 이미지 교체: 새 파일 연결(또는 저장) → DB 반영 → 이전 파일 삭제 (DB 실패 시 새 파일 정리)
+   * STEP 16 — fileId 가 있으면 직접 업로드로 검증된 파일을 연결, 없으면 기존 multipart 파일을 같은 규칙으로 검증해 저장
+   */
+  async replaceImage(id: number, memberId: number, file: UploadedImageFile | undefined, fileId?: string) {
     const talent = await this.getOwned(id, memberId);
     if (talent.status !== TalentStatus.ACTIVE) throw new BadRequestException('비활성화된 재능은 수정할 수 없어요.');
-    const storedPath = await this.imageStorage.save(file);
+    const storedPath = fileId
+      ? await this.imageStorage.claim(memberId, fileId, ['TALENT'], FILE_REF.TALENT, id)
+      : await this.imageStorage.saveDirect(memberId, 'TALENT', file, FILE_REF.TALENT, id);
     let updated: TalentWithDetail;
     try {
       updated = await this.talentRepository.updateImage(id, storedPath);
     } catch (e) {
-      await this.imageStorage.remove(storedPath);
+      await this.imageStorage.unclaim(storedPath);
       throw e;
     }
     await this.imageStorage.remove(talent.imageUrl);

@@ -464,13 +464,14 @@ export class ChatGateway
     this.metrics.inc('messageRequests');
     const ack = await this.guard(client, 'message:send', async (memberId) => {
       const roomId = roomIdOf(payload);
-      const body = payload as { content?: unknown; clientMessageId?: unknown };
+      const body = payload as { content?: unknown; clientMessageId?: unknown; attachmentId?: unknown };
       // DB 저장이 끝난 뒤에만 아래로 진행한다 (실패하면 예외 → ack 실패, 상대에게는 아무것도 보내지 않음)
       const { message, duplicate } = await this.chatService.send(
         memberId,
         roomId,
         body.content,
         body.clientMessageId,
+        body.attachmentId,
       );
       const forSender = this.chatService.toMessage(message, memberId);
 
@@ -489,7 +490,7 @@ export class ChatGateway
         this.notificationTriggers.chatMessage(
           roomId,
           memberId,
-          message.content,
+          message.type === 'IMAGE' ? message.content || '사진을 보냈어요.' : message.content,
           (id) => this.isViewingRoom(id, roomId),
         );
       }

@@ -90,6 +90,7 @@ describe('ChatService.send', () => {
       20,
       '안녕하세요',
       CID,
+      undefined,
     );
     expect(r.duplicate).toBe(false);
     expect(r.message.senderId).toBe(20);
@@ -285,5 +286,47 @@ describe('ChatService.toMessage', () => {
     expect(
       service.toMessage(msg(1, 20, CID) as never, 20).clientMessageId,
     ).toBe(CID);
+  });
+});
+
+// ── STEP 16 — 채팅 이미지 첨부 ──
+describe('ChatService.send — 이미지 첨부', () => {
+  const FILE = '3f2c9a4e-1b7d-4c55-9e1a-6f1c2b3d4e5f';
+
+  it('파일 ID 만 받고, 설명 없이 이미지만 보낼 수 있다', async () => {
+    const { repo, service } = setup();
+    await service.send(20, 4, '', CID, FILE);
+    expect(repo.createTextMessage).toHaveBeenCalledWith(4, 20, '', CID, FILE);
+  });
+
+  it.each([
+    ['UUID 형식 아님', 'not-a-uuid'],
+    ['숫자', 123],
+    ['Base64 이미지', 'data:image/png;base64,iVBORw0KGgo='],
+  ])('잘못된 첨부 값(%s) → ATTACHMENT_INVALID, 저장하지 않음', async (_n, value) => {
+    const { repo, service } = setup();
+    await expect(service.send(20, 4, '사진', CID, value)).rejects.toMatchObject({ code: 'ATTACHMENT_INVALID' });
+    expect(repo.createTextMessage).not.toHaveBeenCalled();
+  });
+
+  it('재전송인데 첨부가 다르면 MESSAGE_CONFLICT', async () => {
+    const { repo, service } = setup();
+    repo.findOwnMessageByClientId.mockResolvedValueOnce({ ...msg(101, 20, CID), content: '', attachment: { publicId: FILE, width: 10, height: 10 } });
+    await expect(service.send(20, 4, '', CID, 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee')).rejects.toMatchObject({ code: 'MESSAGE_CONFLICT' });
+  });
+
+  it('재전송이고 첨부가 같으면 저장된 메시지를 그대로 돌려준다', async () => {
+    const { repo, service } = setup();
+    repo.findOwnMessageByClientId.mockResolvedValueOnce({ ...msg(101, 20, CID), content: '', attachment: { publicId: FILE, width: 10, height: 10 } });
+    const r = await service.send(20, 4, '', CID, FILE);
+    expect(r.duplicate).toBe(true);
+    expect(repo.createTextMessage).not.toHaveBeenCalled();
+  });
+
+  it('응답에는 파일 ID·크기만 (서명 URL·저장 경로 없음)', () => {
+    const { service } = setup();
+    const m = service.toMessage({ ...msg(5, 20), type: 'IMAGE', attachment: { publicId: FILE, width: 640, height: 480 } } as never, 10);
+    expect(m.attachment).toEqual({ id: FILE, width: 640, height: 480 });
+    expect(JSON.stringify(m)).not.toMatch(/staging|chats\//);
   });
 });

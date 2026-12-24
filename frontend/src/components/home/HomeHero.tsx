@@ -2,25 +2,25 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
+import Image from "next/image";
 import { ArrowRight, ArrowUpRight, Plus, Search } from "lucide-react";
 import { getPopularKeywords } from "@/lib/api/talents";
 import { useAsync } from "@/lib/useAsync";
 import { talentSearchHref } from "@/lib/search";
-import { TimeOrbit } from "./TimeOrbit";
-import { useParallax } from "./motion";
+import { BRAND } from "@/lib/brandImages";
 
 /**
- * SECTION 01. Main Visual
- * 대형 타이포 · 3D 시간 궤도 오브젝트 · 재능 찾기/서비스 소개 · 재능 검색 패널(기존 검색 기능 유지)
- * 흰 배경 위에 블루 그라데이션은 오브젝트와 빛 번짐에만 쓴다.
+ * SECTION 01. Main Visual (STEP 18)
+ * 비대칭 구성 — 왼쪽: HTML 헤드라인·CTA·재능 검색(기존 검색 기능 유지) / 오른쪽: 함께 배우는 사람들 대형 사진.
+ * PC: 사진이 화면 오른쪽 끝까지 붙고, 왼쪽 가장자리만 흰 배경으로 부드럽게 사라진다(mask).
+ * 모바일·태블릿: 사진을 위에 따로 두고 문구는 아래 — 글자가 인물을 가리지 않는다.
+ * 사진은 AI 예시 이미지(실제 회원 아님). 첫 화면 핵심 이미지라 먼저 불러온다.
  */
 export function HomeHero() {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const { data: keywords } = useAsync(getPopularKeywords, []);
-  const ref = useRef<HTMLElement>(null);
-  useParallax(ref);
 
   // form submit = Enter 키 + 검색 버튼 모두 처리
   const onSubmit = (e: React.FormEvent) => {
@@ -29,25 +29,32 @@ export function HomeHero() {
   };
 
   return (
-    <section ref={ref} aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-surface">
-      {/* 배경 빛 */}
-      <div aria-hidden className="absolute -top-40 right-[-10%] -z-10 size-[70vw] max-w-[1100px] rounded-full bg-[radial-gradient(circle,rgb(96_184_242/0.22),transparent_62%)]" />
-      <div aria-hidden className="absolute bottom-[-30%] left-[-15%] -z-10 size-[50vw] rounded-full bg-[radial-gradient(circle,rgb(56_103_237/0.08),transparent_65%)]" />
+    <section aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-surface">
+      {/* 사진 — 모바일·태블릿: 맨 위 단독 / PC: 오른쪽 끝까지, 왼쪽 가장자리는 흰 배경으로 사라짐 */}
+      <div className="intro relative aspect-[16/10] w-full [--d:100ms] sm:aspect-[2/1] lg:absolute lg:inset-y-0 lg:right-0 lg:aspect-auto lg:w-[56%] lg:[mask-image:linear-gradient(to_right,transparent,#000_24%)] xl:w-[58%]">
+        <Image
+          src={BRAND.mainHero.src}
+          alt={BRAND.mainHero.alt}
+          fill
+          loading="eager"
+          fetchPriority="high"
+          placeholder="blur"
+          sizes="(min-width: 1024px) 58vw, 100vw"
+          className="object-cover object-[80%_50%] lg:object-[72%_50%]"
+        />
+      </div>
 
-      {/* 3D 오브젝트: 오른쪽으로 크게 걸쳐 잘리도록 */}
-      <TimeOrbit className="intro absolute top-[1%] right-[-34%] -z-10 w-[104vw] max-w-[620px] [--d:150ms] sm:right-[-16%] md:top-[46%] md:right-[-14%] md:w-[66vw] md:max-w-[1000px] md:-translate-y-1/2 lg:right-[-9%] lg:w-[60vw]" />
-
-      <div className="page-container relative z-10 flex min-h-[min(calc(100svh-var(--header-h)),880px)] flex-col justify-end pt-[82vw] pb-12 sm:pt-[58vw] md:min-h-[clamp(680px,calc(100svh-var(--header-h)),900px)] md:pt-24 md:pb-16 lg:pb-20">
-        <div className="flex flex-col gap-10 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-[760px]">
+      <div className="page-container relative z-10 pt-10 pb-14 md:pt-14 md:pb-16 lg:flex lg:min-h-[clamp(680px,calc(100svh-var(--header-h)),860px)] lg:items-center lg:py-20">
+        <div className="max-w-[640px] lg:w-[48%] xl:w-[44%]">
+          <div>
             <p className="intro mb-6 flex items-center gap-3 text-body-sm font-semibold text-fg-secondary [--d:0ms] md:text-body-lg">
               <span className="h-px w-8 bg-fg" aria-hidden />
               시간으로 재능을 나누는 플랫폼, TIMEMATE
             </p>
-            <h1 id="hero-title" className="text-hero">
+            <h1 id="hero-title" className="text-hero lg:text-[clamp(3rem,5vw,5rem)]">
               <span className="intro block [--d:80ms]">당신의 시간은</span>
               <span className="intro block [--d:200ms]">
-                소중하고 <span className="text-brand-gradient">가치 있다.</span>
+                소중하고 <span className="text-point">가치 있다.</span>
               </span>
             </h1>
             <p className="intro mt-6 max-w-md text-body-lg text-fg-secondary [--d:320ms] md:text-[18px]">
@@ -72,8 +79,8 @@ export function HomeHero() {
             </div>
           </div>
 
-          {/* 재능 검색 패널 (유리 질감) */}
-          <div className="intro w-full rounded-3xl border border-white/80 bg-white/70 p-5 shadow-lg backdrop-blur-xl [--d:520ms] md:p-6 lg:w-[380px] lg:shrink-0">
+          {/* 재능 검색 패널 — 기존 검색 기능 그대로 */}
+          <div className="intro mt-10 w-full rounded-2xl border border-border bg-white p-5 shadow-sm [--d:520ms] md:p-6 lg:max-w-[480px]">
             <p className="text-body-sm font-bold text-fg">어떤 재능이 필요하세요?</p>
             <form role="search" aria-label="재능 검색" onSubmit={onSubmit} className="mt-3 flex items-center gap-2 rounded-full border border-border bg-white p-1.5 pl-4 focus-within:border-point">
               <Search size={18} className="shrink-0 text-fg-muted" aria-hidden />

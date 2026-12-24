@@ -14,6 +14,7 @@
  * mock 을 쓰지 않는다. 작성자 id 는 보내지 않는다(서버가 로그인 쿠키로 결정).
  */
 import { apiFetch, type ApiResponse } from "./client";
+import { uploadFile, type UploadOptions } from "./upload";
 import { toFeedQueryString, type FeedQuery } from "@/lib/community/query";
 import type {
   Comment,
@@ -46,10 +47,10 @@ export const createPost = (input: PostInput) => send<PostDetail>("POST", "/commu
 export const updatePost = (id: number, input: Partial<PostInput>) => send<PostDetail>("PATCH", `/community/posts/${id}`, input);
 export const deletePost = (id: number) => send<{ id: number }>("DELETE", `/community/posts/${id}`);
 
-export async function uploadPostImage(file: File) {
-  const form = new FormData();
-  form.append("image", file);
-  return (await apiFetch<ApiResponse<PostImage>>("/community/images", { method: "POST", body: form })).data;
+/** 게시글·모임·챌린지 이미지 — 저장소에 직접 올린 뒤(uploadFile) 첨부 대기 이미지로 등록한다 */
+export async function uploadPostImage(file: File, purpose: "COMMUNITY" | "GROUP" | "CHALLENGE" = "COMMUNITY", opts?: UploadOptions) {
+  const uploaded = await uploadFile(purpose, file, opts);
+  return (await apiFetch<ApiResponse<PostImage>>("/community/images", { method: "POST", body: JSON.stringify({ fileId: uploaded.id }) })).data;
 }
 export const deletePendingImage = (id: number) => send<{ id: number }>("DELETE", `/community/images/${id}`);
 

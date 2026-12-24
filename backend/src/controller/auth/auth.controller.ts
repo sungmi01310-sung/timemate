@@ -12,6 +12,7 @@ import { ApiErrorResponse, ApiWrappedResponse } from '../../common/swagger/api-w
 import {
   CheckEmailQuery,
   CheckNicknameQuery,
+  EmailVerificationConfirmDTO,
   ForgotPasswordDTO,
   LoginDTO,
   RegisterDTO,
@@ -125,6 +126,33 @@ export class AuthController {
     return new ApiResponse(true, '비밀번호가 변경되었습니다. 다른 기기에서는 다시 로그인해야 해요.');
   }
 
+  @ApiOperation({
+    summary: '이메일 인증 메일 (재)발송',
+    description: '로그인한 본인 이메일로 일회성 인증 링크(30분)를 보냅니다. 60초에 1번, 1시간에 5번까지. 새로 보내면 이전 링크는 무효입니다. 인증하지 않아도 이용 제한은 없습니다.',
+  })
+  @ApiCookieAuth('accessToken')
+  @ApiBearerAuth()
+  @ApiWrappedResponse(200, '발송 요청 완료', undefined, '인증 메일을 보냈어요. 메일함을 확인해 주세요.')
+  @ApiErrorResponse(400, '이메일 없는 계정', '계정에 이메일 주소가 없어 인증할 수 없어요.')
+  @ApiErrorResponse(429, '재발송 제한', '인증 메일을 방금 보냈어요. 잠시 후 다시 요청해 주세요.')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  @Post('email-verification')
+  async requestEmailVerification(@CurrentMember() member: AuthMember) {
+    const r = await this.authService.requestEmailVerification(member);
+    return new ApiResponse(true, r.alreadyVerified ? '이미 인증된 이메일이에요.' : '인증 메일을 보냈어요. 메일함을 확인해 주세요.', r);
+  }
+
+  @ApiOperation({ summary: '이메일 인증 확인', description: '메일 링크의 token 으로 인증합니다. 토큰은 한 번만 쓸 수 있고, 발급 후 이메일이 바뀌었으면 인증되지 않습니다. 로그인하지 않아도 됩니다.' })
+  @ApiWrappedResponse(200, '인증 완료', undefined, '이메일 인증이 완료되었어요.')
+  @ApiErrorResponse(400, '만료·재사용·형식 오류', '링크가 만료되었거나 이미 사용되었어요. 인증 메일을 다시 요청해 주세요.')
+  @ApiErrorResponse(429, '요청 과다')
+  @HttpCode(HttpStatus.OK)
+  @Post('email-verification/confirm')
+  async confirmEmailVerification(@Body() dto: EmailVerificationConfirmDTO, @Req() req: Request) {
+    return new ApiResponse(true, '이메일 인증이 완료되었어요.', await this.authService.confirmEmailVerification(dto.token, req.ip ?? 'unknown'));
+  }
+
   @ApiOperation({ summary: '다른 기기 모두 로그아웃', description: '지금 기기를 제외한 모든 로그인 세션을 끊습니다. 다른 기기의 accessToken 도 즉시 무효가 됩니다.' })
   @ApiCookieAuth('accessToken')
   @ApiWrappedResponse(200, '완료 (Set-Cookie)', undefined, '다른 기기에서 모두 로그아웃했어요.')
@@ -202,7 +230,7 @@ export class AuthController {
   @ApiOperation({
     summary: '비밀번호 재설정 요청',
     description:
-      '가입 여부와 관계없이 항상 같은 응답을 반환합니다. ⚠️ 이메일 발송은 아직 구현되지 않았으며, 개발 환경(NODE_ENV≠production)에서만 서버 콘솔에 재설정 링크가 출력됩니다.',
+      '가입 여부와 관계없이 항상 같은 응답을 반환합니다. 가입된 계정이면 재설정 링크(30분, 1회용)를 메일로 보냅니다 — STEP 16. 개발 환경(MAIL_DRIVER≠ses)에서는 실제 발송 대신 backend/.mail-outbox 에 저장합니다.',
   })
   @ApiWrappedResponse(200, '요청 접수', undefined, '입력하신 이메일로 가입된 계정이 있다면 재설정 안내가 발송됩니다.')
   @ApiErrorResponse(429, '요청 과다')

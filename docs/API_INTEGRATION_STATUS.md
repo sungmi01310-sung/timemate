@@ -216,3 +216,26 @@
 |---|---|
 | Docker Compose | MySQL 8 (3308), Redis 7 (6380). 앱 컨테이너 없음 |
 | Dockerfile, GitHub Actions, AWS EC2 | **없음.** 배포 단계에서 추가 |
+
+## STEP 16 — 파일 업로드·메일 (외부 API)
+
+자세한 내용: `S3_INTEGRATION_GUIDE.md`, `EMAIL_INTEGRATION_GUIDE.md`, `EXTERNAL_API_STATUS.md`, `EXTERNAL_API_TEST_REPORT.md`
+
+| 기능 | 프론트 파일 | Method | Endpoint | 상태 |
+|---|---|---|---|---|
+| 업로드 주소 발급 | `lib/api/upload.ts` uploadFile | POST | /uploads/presigned-url | 완료 |
+| 저장소 직접 업로드 | 〃 (XHR, 진행률) | POST | S3 Presigned POST / 로컬 `/uploads/local/{token}` | 완료 |
+| 업로드 완료(서버 검증) | 〃 | POST | /uploads/{id}/complete | 완료 |
+| 파일 조회(채팅 이미지 서명 주소) | `components/chat/ChatImage.tsx` | GET | /uploads/{id} | 완료 |
+| 업로드 취소·삭제 | `lib/api/upload.ts` discardUpload | DELETE | /uploads/{id} | 완료 |
+| 공개 이미지 | `assetUrl` (`/api/files/…`) | GET | /files/{id} | 완료 |
+| 프로필 이미지 | `lib/api/auth.ts` uploadProfileImage | PUT | /members/me/profile-image `{ fileId }` | 완료 (multipart 도 호환) |
+| 재능 이미지 | `lib/api/talents.ts` uploadTalentImage | PUT | /talents/{id}/image `{ fileId }` | 완료 (multipart 도 호환) |
+| 게시글·모임·챌린지 이미지 | `lib/api/community.ts` uploadPostImage | POST | /community/images `{ fileId }` | 완료 (multipart 도 호환) |
+| 채팅 이미지 | `store/chatStore.ts` sendMessage | Socket | `message:send { attachmentId }` | 완료 |
+| 이메일 인증 메일 (재)발송 | `components/my/EmailVerifyBanner.tsx` | POST | /auth/email-verification | 완료 |
+| 이메일 인증 확인 | `components/auth/VerifyEmailResult.tsx` (`/verify-email`) | POST | /auth/email-verification/confirm | 완료 |
+| 회원 응답 `emailVerified` | `lib/api/auth.ts` Member | – | /auth/me 등 | 완료 |
+
+- 공통 화면 상태: `lib/useImageUpload.ts` + `components/common/UploadProgress.tsx` — 준비 → 진행률 → 확인 중 → 완료 / 용량 초과·형식 오류(다른 파일 안내) / 실패(다시 시도) / 취소.
+- 회원가입 화면에는 이미지 입력이 없다 (프로필 이미지는 마이페이지에서 등록).

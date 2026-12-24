@@ -1,6 +1,6 @@
 import { buildDaySlots, fitsWeeklyRule, overlaps, validateWeeklyRules } from './slot.util.js';
 import { kstDateTimeToUtc, toKstIso, toKstParts } from './kst-time.util.js';
-import { detectImageType } from '../../service/talent/talent-image.storage.js';
+import { detectImageType } from '../../service/upload/image-processor.js';
 
 describe('KST 시간 변환', () => {
   it('KST 19:00 은 UTC 10:00 으로 저장되고 +09:00 으로 응답한다', () => {

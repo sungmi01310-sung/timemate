@@ -64,13 +64,14 @@ type ChatAck<T> = { ok: true; data: T } | { ok: false; code: ChatErrorCode; mess
 |---|---|---|---|
 | `chat:join` | `{ roomId }` | `ChatJoinedEvent` | 참여자 확인 후 `chat:{roomId}` 입장. 같은 내용으로 `chat:joined` 도 보낸다 |
 | `chat:leave` | `{ roomId }` | `{ roomId }` | 방 나가기 (입력 중 표시 해제) |
-| `message:send` | `{ roomId, content, clientMessageId }` | `{ message, duplicate }` | **DB 저장 성공 후** 다른 소켓에 `message:new`. 같은 `clientMessageId` 재전송은 저장하지 않고 기존 메시지 반환(`duplicate: true`) |
+| `message:send` | `{ roomId, content, clientMessageId, attachmentId? }` | `{ message, duplicate }` | **DB 저장 성공 후** 다른 소켓에 `message:new`. 같은 `clientMessageId` 재전송은 저장하지 않고 기존 메시지 반환(`duplicate: true`) |
 | `message:read` | `{ roomId, lastReadMessageId }` | `{ lastReadMessageId, unreadTotal }` | 읽은 위치를 **앞으로만** 이동 (MySQL 저장). 이동했을 때만 `message:read` 전파 |
 | `typing:start` | `{ roomId }` | 없음 | 입장한 방만. 서버 1초 간격 제한, DB 저장 안 함 |
 | `typing:stop` | `{ roomId }` | 없음 | |
 
 - 보낸 사람 id 는 **payload 에서 받지 않는다** (`socket.data.memberId` = 연결 시 JWT 에서 서버가 넣은 값). payload 에 `senderId`·`type: "SYSTEM"` 을 넣어도 무시된다.
 - `content`: 앞뒤 공백 제거 후 1~1000자. `clientMessageId`: `[A-Za-z0-9_-]{8,64}` (프론트는 `crypto.randomUUID()`).
+- `attachmentId` (STEP 16): 이미지 메시지. **파일 내용(Base64·바이너리)은 소켓으로 보내지 않는다** — 먼저 `POST /api/uploads/presigned-url`(purpose=CHAT, chatRoomId) → 저장소 직접 업로드 → `POST /api/uploads/{id}/complete` 로 검증된(VERIFIED) 파일 ID 만 보낸다. 서버는 저장 트랜잭션 안에서 "내가 올린 · 이 방 · 검증 완료 · 아직 안 쓴" 파일인지 확인하고 연결한다(실패 시 `ATTACHMENT_INVALID`, 재시도 불가). 이미지가 있으면 `content` 는 비어 있어도 된다. 메시지의 `attachment: { id, width, height }` 로 받고, 보여 줄 때 `GET /api/uploads/{id}` 로 5분짜리 주소를 받는다(참여자만).
 
 ## 4. 서버 → 클라이언트
 

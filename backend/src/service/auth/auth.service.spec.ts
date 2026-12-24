@@ -27,7 +27,7 @@ describe('AuthService.validateMember', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     redis.getCount.mockResolvedValue(0);
-    service = new AuthService({} as never, repo as never, {} as never, redis as never, config({}), { emitLogout: vi.fn() } as never, { securityAlert: vi.fn() } as never);
+    service = new AuthService({} as never, repo as never, {} as never, redis as never, config({}), { emitLogout: vi.fn() } as never, { securityAlert: vi.fn() } as never, { sendInBackground: vi.fn() } as never);
   });
 
   it('없는 계정과 틀린 비밀번호는 같은 메시지로 401', async () => {

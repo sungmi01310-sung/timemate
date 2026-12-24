@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { MeetingType, StudyGroupStatus, StudyJoinPolicy, StudyMemberRole, StudyMemberStatus, type Prisma, type StudyGroup } from '@prisma/client';
 import { GroupRepository, type GroupWithDetail, type GroupWithSummary } from '../../repository/community/group.repository.js';
-import { CommunityImageStorage } from './community-image.storage.js';
+import { MediaStorage } from '../upload/media-storage.service.js';
 import { CommunityEvents } from './community.events.js';
 import type { CreateGroupDTO, GroupListQuery, JoinGroupDTO, UpdateGroupDTO } from '../../domain/dto/group.dto.js';
 import type { MyGroupQuery } from '../../domain/dto/community.dto.js';
@@ -35,7 +35,7 @@ export function displayStatus(g: DatedGroup, today = todayKst()): StudyGroupStat
 export class GroupService {
   constructor(
     private readonly groupRepository: GroupRepository,
-    private readonly imageStorage: CommunityImageStorage,
+    private readonly imageStorage: MediaStorage,
     private readonly events: CommunityEvents,
   ) {}
 

@@ -6,20 +6,22 @@ import type { CategoryId } from "@/types";
 import { CATEGORY_ICON } from "./meta";
 
 /**
- * 카테고리별 기본 사진 후보 (디자인 에셋 패키지, AI 생성 시안 — 실제 제공자 사진이 아님).
+ * 카테고리별 기본 사진 후보 — 이미지를 등록하지 않은 재능·모임·챌린지에만 쓴다 (AI 생성 예시 사진, 실제 제공자 사진이 아님).
  * 같은 카테고리 카드가 나란히 있어도 같은 사진이 반복되지 않도록 여러 장 중 seed(재능·모임·챌린지 id)로 고른다.
  * 같은 항목은 어느 화면에서든 같은 사진이 나온다.
+ * STEP 18: Blue & White 패키지(timemate-blue)를 앞에 두고, 반복을 줄이려고 기존 패키지(timemate) 사진도 후보로 남긴다.
  */
+const BLUE = (p: string) => `/images/timemate-blue/${p}.webp`;
 const IMG = (p: string) => `/images/timemate/${p}.webp`;
 const CATEGORY_POOL: Record<CategoryId, string[]> = {
-  dev: ["category/dev", "talent/react-mentoring", "study/coding", "challenge/daily-coding", "talent/spreadsheet"].map(IMG),
-  design: ["category/design", "talent/uiux-design", "study/design", "challenge/daily-drawing", "talent/portfolio-review"].map(IMG),
-  video: ["category/video", "talent/video-editing", "talent/photography", "about/online-learning"].map(IMG),
-  music: ["category/music", "talent/guitar", "about/study-together"].map(IMG),
-  language: ["category/language", "talent/english-conversation", "study/english", "challenge/english-shadowing"].map(IMG),
-  hobby: ["category/hobby", "talent/watercolor", "talent/cooking", "talent/sewing", "study/reading"].map(IMG),
-  sports: ["category/sports", "talent/yoga", "challenge/exercise"].map(IMG),
-  etc: ["category/etc", "about/skill-exchange", "about/community", "about/online-learning", "about/study-together"].map(IMG),
+  dev: [...["category/dev", "talent/react-lesson", "community/coding-study"].map(BLUE), ...["talent/react-mentoring", "study/coding", "talent/spreadsheet"].map(IMG)],
+  design: [...["category/design", "talent/ui-design", "about/creative-exchange"].map(BLUE), ...["talent/uiux-design", "study/design"].map(IMG)],
+  video: [...["category/video", "talent/video-production", "talent/photography", "community/photo-walk"].map(BLUE), IMG("talent/video-editing")],
+  music: [...["category/music", "talent/guitar-lesson"].map(BLUE), IMG("talent/guitar")],
+  language: [...["category/language", "talent/english-conversation", "study/language-club"].map(BLUE), IMG("study/english")],
+  hobby: [...["category/hobby", "talent/baking", "community/pottery-club", "challenge/project-complete"].map(BLUE), ...["talent/watercolor", "talent/sewing"].map(IMG)],
+  sports: [...["category/sports", "talent/yoga", "study/running-club"].map(BLUE), IMG("challenge/exercise")],
+  etc: ["category/etc", "about/learn-together", "about/time-sharing", "about/community-connection"].map(BLUE),
 };
 
 export function categoryDefaultImage(category: CategoryId, seed: number | string = 0) {

@@ -21,6 +21,7 @@ export type ChatErrorCode =
   | 'RATE_LIMITED' // 이벤트·전송 빈도 제한 (잠시 뒤 재시도 O)
   | 'ROOM_CLOSED' // 거절·취소된 거래 → 읽기 전용 (재시도 X)
   | 'DATABASE_ERROR' // 저장 실패 — 저장되지 않았음이 확실 (재시도 O) — STEP 14
+  | 'ATTACHMENT_INVALID' // 첨부 이미지가 없거나·내 것이 아니거나·검증 전·다른 방용·이미 보낸 파일 (재시도 X) — STEP 16
   | 'INTERNAL'; // 그 밖의 서버 오류 (재시도 O)
 
 export const RETRYABLE: Record<ChatErrorCode, boolean> = {
@@ -33,6 +34,7 @@ export const RETRYABLE: Record<ChatErrorCode, boolean> = {
   RATE_LIMITED: true,
   ROOM_CLOSED: false,
   DATABASE_ERROR: true,
+  ATTACHMENT_INVALID: false,
   INTERNAL: true,
 };
 
@@ -60,8 +62,11 @@ export interface RoomPayload {
 }
 export interface SendMessagePayload {
   roomId: number;
+  /** IMAGE 메시지는 빈 문자열 가능 (사진 설명) */
   content: string;
   clientMessageId: string;
+  /** STEP 16 — POST /uploads/{id}/complete 로 검증된 채팅 이미지 ID (purpose=CHAT, 같은 방) */
+  attachmentId?: string;
 }
 export interface ReadPayload {
   roomId: number;

@@ -100,7 +100,7 @@ function ChatRoomItem({ room, active }: { room: ChatRoomSummary; active: boolean
   const now = useNow();
   const meta = BOOKING_STATUS_META[displayStatus(room.booking, now)];
   const last = room.lastMessage;
-  const preview = last ? (last.type === "SYSTEM" ? `[거래] ${last.content}` : last.content) : "대화를 시작해 보세요.";
+  const preview = last ? (last.type === "SYSTEM" ? `[거래] ${last.content}` : last.type === "IMAGE" ? `[사진]${last.content ? ` ${last.content}` : ""}` : last.content) : "대화를 시작해 보세요.";
 
   return (
     <Link

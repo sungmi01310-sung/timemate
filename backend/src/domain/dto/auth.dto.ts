@@ -114,6 +114,14 @@ export class ResetTokenQuery {
   token: string;
 }
 
+/** POST /auth/email-verification/confirm (STEP 16) */
+export class EmailVerificationConfirmDTO {
+  @ApiProperty({ description: "인증 메일 링크의 token (43자)" })
+  @IsString()
+  @Length(43, 43, { message: "유효하지 않은 링크입니다." })
+  token: string;
+}
+
 /** PATCH /auth/password — 로그인한 상태에서 비밀번호 변경 (STEP 10) */
 export class ChangePasswordDTO {
   @ApiProperty({ example: 'oldpass1234' })

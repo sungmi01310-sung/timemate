@@ -36,6 +36,7 @@ import {
 } from '../../domain/response/talent.response.js';
 import { TALENT_IMAGE_MAX_BYTES } from '../../config/booking.constants.js';
 import type { AuthMember } from '../../type/auth.type.js';
+import { AttachFileDTO } from '../../domain/dto/upload.dto.js';
 import type { UploadedImageFile } from '../../type/upload.type.js';
 
 /**
@@ -183,11 +184,22 @@ export class TalentController {
     return new ApiResponse(true, '재능이 비활성화되었습니다.');
   }
 
-  @ApiOperation({ summary: '대표 이미지 업로드·교체', description: 'multipart/form-data 의 image 필드. JPG·PNG·WEBP, 최대 5MB. 파일 내용(매직 바이트)으로 형식을 검사합니다.' })
+  @ApiOperation({
+    summary: '대표 이미지 업로드·교체',
+    description:
+      'STEP 16: JSON { fileId } — 직접 업로드(purpose=TALENT) 후 complete 된 파일 연결 (권장). 하위 호환: multipart/form-data 의 image 필드. 두 방식 모두 서버가 디코딩·재인코딩합니다.',
+  })
   @ApiCookieAuth('accessToken')
   @ApiBearerAuth()
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({ schema: { type: 'object', required: ['image'], properties: { image: { type: 'string', format: 'binary' } } } })
+  @ApiConsumes('application/json', 'multipart/form-data')
+  @ApiBody({
+    schema: {
+      oneOf: [
+        { type: 'object', required: ['fileId'], properties: { fileId: { type: 'string', format: 'uuid', description: 'STEP 16 직접 업로드 후 complete 된 파일 ID (application/json)' } } },
+        { type: 'object', required: ['image'], properties: { image: { type: 'string', format: 'binary', description: '하위 호환 — multipart/form-data' } } },
+      ],
+    },
+  })
   @ApiWrappedResponse(200, '업로드 완료', TalentDetailResponse, '이미지가 저장되었습니다.')
   @ApiErrorResponse(400, '형식 오류', 'JPG, PNG, WEBP 이미지만 업로드할 수 있어요.')
   @ApiErrorResponse(413, '용량 초과', 'File too large')
@@ -198,8 +210,9 @@ export class TalentController {
     @Param('id', ParseIntPipe) id: number,
     @CurrentMember() member: AuthMember,
     @UploadedFile() file: UploadedImageFile | undefined,
+    @Body() body: AttachFileDTO,
   ) {
-    return new ApiResponse(true, '이미지가 저장되었습니다.', await this.talentService.replaceImage(id, member.id, file));
+    return new ApiResponse(true, '이미지가 저장되었습니다.', await this.talentService.replaceImage(id, member.id, file, body.fileId));
   }
 
   @ApiOperation({ summary: '대표 이미지 삭제' })

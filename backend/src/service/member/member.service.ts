@@ -5,7 +5,8 @@ import type { OnboardingDTO, UpdateMemberDTO, UpdateProfileDTO, UpdateSettingsDT
 import { RedisService } from '../redis/redis.service.js';
 import { toKstIso } from '../../common/util/kst-time.util.js';
 import type { UploadedImageFile } from '../../type/upload.type.js';
-import { ProfileImageStorage } from './profile-image.storage.js';
+import { MediaStorage } from '../upload/media-storage.service.js';
+import { FILE_REF } from '../../config/upload.constants.js';
 import type { MemberResponse, MemberSettingsResponse } from '../../domain/response/member.response.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { NOTIFICATION_PREF_KEYS, readNotificationPrefs } from '../../config/notification.constants.js';
@@ -21,7 +22,7 @@ export class MemberService {
     private readonly memberRepository: MemberRepository,
     private readonly prisma: PrismaService,
     private readonly walletService: WalletService,
-    private readonly profileImages: ProfileImageStorage,
+    private readonly profileImages: MediaStorage,
     private readonly redis: RedisService,
   ) {}
 
@@ -46,6 +47,7 @@ export class MemberService {
       region: member.region,
       meetingPreference: member.meetingPreference,
       memberCreatedAt: member.memberCreatedAt,
+      emailVerified: member.emailVerifiedAt !== null,
     };
   }
 
@@ -119,16 +121,21 @@ export class MemberService {
     }
   }
 
-  /** 프로필 이미지 교체 — 새 파일 저장 → DB 반영 → 이전 파일 삭제 (DB 실패 시 새 파일을 지운다) */
-  async replaceProfileImage(id: number, file: UploadedImageFile | undefined): Promise<MemberResponse> {
+  /**
+   * 프로필 이미지 교체 — 새 파일 연결(또는 저장) → DB 반영 → 이전 파일 삭제 (DB 실패 시 새 파일 연결을 푼다 → 정리 작업이 삭제)
+   * STEP 16 — fileId: 직접 업로드로 검증된 파일 / 없으면 기존 multipart 파일을 같은 규칙(디코딩·재인코딩·EXIF 제거)으로 저장
+   */
+  async replaceProfileImage(id: number, file: UploadedImageFile | undefined, fileId?: string): Promise<MemberResponse> {
     const before = await this.memberRepository.findProfileById(id);
     if (!before) throw new NotFoundException('회원을 찾을 수 없습니다.');
-    const stored = await this.profileImages.save(file);
+    const stored = fileId
+      ? await this.profileImages.claim(id, fileId, ['PROFILE'], FILE_REF.MEMBER_PROFILE, id)
+      : await this.profileImages.saveDirect(id, 'PROFILE', file, FILE_REF.MEMBER_PROFILE, id);
     let updated: MemberWithProfile;
     try {
       updated = await this.memberRepository.updateProfile(id, { memberProfile: stored });
     } catch (e) {
-      await this.profileImages.remove(stored);
+      await this.profileImages.unclaim(stored);
       throw e;
     }
     await this.profileImages.remove(before.memberProfile);

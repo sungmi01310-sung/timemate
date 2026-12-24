@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { MemberController } from '../../controller/member/member.controller.js';
 import { MemberRepository } from '../../repository/member/member.repository.js';
 import { MemberService } from '../../service/member/member.service.js';
-import { ProfileImageStorage } from '../../service/member/profile-image.storage.js';
 import { TalentModule } from '../talent/talent.module.js';
 import { WalletModule } from '../wallet/wallet.module.js';
 
@@ -14,7 +13,7 @@ import { WalletModule } from '../wallet/wallet.module.js';
 @Module({
   imports: [TalentModule, WalletModule],
   controllers: [MemberController],
-  providers: [MemberRepository, MemberService, ProfileImageStorage],
-  exports: [MemberRepository, MemberService, ProfileImageStorage],
+  providers: [MemberRepository, MemberService],
+  exports: [MemberRepository, MemberService],
 })
 export class MemberModule {}

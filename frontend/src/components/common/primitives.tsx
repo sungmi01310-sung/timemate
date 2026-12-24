@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { AlertCircle, ChevronRight, Star } from "lucide-react";
 import { cx } from "@/lib/format";
@@ -180,10 +181,22 @@ export function Rating({ value, count, size = 14 }: { value: number; count?: num
 }
 
 /* ── EmptyState / ErrorState ───────────────────────────── */
-/** 넓은 빈 화면용 3D 일러스트 (public/images/timemate/empty·system, 블루 보정본) */
+/**
+ * 넓은 빈 화면용 3D 일러스트
+ * - STEP 18: 채팅·일정·알림·검색·지갑은 Blue & White 패키지(timemate-blue, 가로 3:2)
+ * - 저장·완료·다시 시도는 해당 그래픽이 새 패키지에 없어 기존 블루 보정본(timemate, 정사각) 유지
+ */
 export type EmptyIllustration = "chat" | "calendar" | "notifications" | "search" | "wallet" | "bookmark" | "success" | "retry";
-const illustrationSrc = (name: EmptyIllustration) =>
-  `/images/timemate/${name === "success" || name === "retry" ? "system" : "empty"}/${name}.webp`;
+const ILLUSTRATION: Record<EmptyIllustration, { src: string; wide: boolean }> = {
+  chat: { src: "/images/timemate-blue/empty/no-chat.webp", wide: true },
+  calendar: { src: "/images/timemate-blue/empty/no-schedule.webp", wide: true },
+  notifications: { src: "/images/timemate-blue/system/notifications.webp", wide: true },
+  search: { src: "/images/timemate-blue/empty/no-results.webp", wide: true },
+  wallet: { src: "/images/timemate-blue/timecoin/coin-stack.webp", wide: true },
+  bookmark: { src: "/images/timemate/empty/bookmark.webp", wide: false },
+  success: { src: "/images/timemate/system/success.webp", wide: false },
+  retry: { src: "/images/timemate/system/retry.webp", wide: false },
+};
 
 /**
  * 빈 상태. illustration 은 충분히 넓은 빈 화면에만 쓴다 (작은 목록·드롭다운은 아이콘만).
@@ -209,17 +222,16 @@ export function EmptyState({
   return (
     <div className={cx("flex flex-col items-center gap-2 px-6 py-12 text-center text-fg-muted", className)}>
       {showIllustration ? (
-        // 흰 배경 이미지 → multiply 로 회색 면 위에서도 배경이 보이지 않게
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={illustrationSrc(illustration)}
+        // 흰 배경 이미지 → multiply 로 회색 면 위에서도 배경이 보이지 않게. 크기를 미리 정해 두어 레이아웃이 밀리지 않는다
+        <Image
+          src={ILLUSTRATION[illustration].src}
           alt=""
           aria-hidden
-          loading="lazy"
-          width={128}
-          height={128}
+          width={ILLUSTRATION[illustration].wide ? 760 : 623}
+          height={ILLUSTRATION[illustration].wide ? 504 : 623}
+          sizes={ILLUSTRATION[illustration].wide ? "192px" : "112px"}
           onError={() => setIllustrationFailed(true)}
-          className="mb-1 size-24 object-contain mix-blend-multiply md:size-28"
+          className={cx("mb-1 object-contain mix-blend-multiply", ILLUSTRATION[illustration].wide ? "h-auto w-40 md:w-48 [mask-image:radial-gradient(ellipse_50%_50%_at_50%_50%,#000_55%,transparent_100%)]" : "size-24 md:size-28")}
         />
       ) : (
         icon && <div className="mb-2 flex size-14 items-center justify-center rounded-full bg-gray-100 text-gray-500">{icon}</div>

@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { ChallengeService, challengePhase, progressPercent } from './challenge.service.js';
 import { CommunityEvents } from './community.events.js';
 import type { ChallengeRepository } from '../../repository/community/challenge.repository.js';
-import type { CommunityImageStorage } from './community-image.storage.js';
+import type { MediaStorage } from '../upload/media-storage.service.js';
 import { addDays, dateKeyToDbDate, todayKst } from '../../common/util/kst-time.util.js';
 
 const today = todayKst();
@@ -40,7 +40,7 @@ function setup(over: Record<string, unknown> = {}) {
   const events = new CommunityEvents();
   const notified: unknown[] = [];
   events.on('challenge.updated', (e) => notified.push(e));
-  return { service: new ChallengeService(repo as unknown as ChallengeRepository, storage as unknown as CommunityImageStorage, events), repo, notified };
+  return { service: new ChallengeService(repo as unknown as ChallengeRepository, storage as unknown as MediaStorage, events), repo, notified };
 }
 
 describe('챌린지 규칙', () => {

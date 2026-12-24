@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { CommunityEvents } from './community.events.js';
 import { PostService } from './post.service.js';
 import type { PostRepository } from '../../repository/community/post.repository.js';
-import type { CommunityImageStorage } from './community-image.storage.js';
+import type { MediaStorage } from '../upload/media-storage.service.js';
 import type { CommunityCacheService } from './community-cache.service.js';
 
 const created = new Date('2026-12-18T01:00:00Z');
@@ -50,7 +50,7 @@ function setup() {
   };
   const service = new PostService(
     repo as unknown as PostRepository,
-    storage as unknown as CommunityImageStorage,
+    storage as unknown as MediaStorage,
     cache as unknown as CommunityCacheService,
     new CommunityEvents(),
   );

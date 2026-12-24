@@ -107,6 +107,8 @@ export class MemberRepository {
         privacyAgreedAt: now,
         marketingAgreed: input.marketingAgreed,
         marketingAgreedAt: input.marketingAgreed ? now : null,
+        // STEP 16 — 소셜 공급자가 "검증됨"이라고 알려준 이메일만 저장되므로(STEP 13), 이메일이 있으면 인증된 것으로 본다
+        emailVerifiedAt: input.memberEmail ? now : null,
         socials: {
           create: {
             memberProvider: input.provider,
@@ -165,6 +167,19 @@ export class MemberRepository {
         },
       },
     });
+  }
+
+  /** STEP 16 — 이메일 인증 상태 */
+  findEmailVerification(id: number) {
+    return this.prisma.member.findUnique({
+      where: { id },
+      select: { memberEmail: true, emailVerifiedAt: true, memberNickname: true, memberStatus: true },
+    });
+  }
+
+  /** STEP 16 — 인증 완료 기록 (이미 인증됐으면 그대로) */
+  markEmailVerified(id: number) {
+    return this.prisma.member.updateMany({ where: { id, emailVerifiedAt: null }, data: { emailVerifiedAt: new Date() } });
   }
 
   async findIdAndStatusByEmail(memberEmail: string) {

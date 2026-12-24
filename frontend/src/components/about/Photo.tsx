@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { LucideIcon } from "lucide-react";
 import { cx } from "@/lib/format";
 import { ABOUT_PHOTOS, type AboutPhotoKey } from "./photos";
@@ -33,10 +34,13 @@ export function Photo({
   return (
     <MaskReveal className={cx("rounded-3xl", className)} delay={delay}>
       {src ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        // 원본 760×504 — 크기를 알려 주어 레이아웃 이동 없이 화면 폭에 맞는 크기로 받는다
+        <Image
           src={src}
           alt={ABOUT_PHOTOS[name].alt}
+          width={760}
+          height={504}
+          sizes="(min-width: 1024px) 45vw, 100vw"
           loading={priority ? "eager" : "lazy"}
           style={{ objectPosition: ABOUT_PHOTOS[name].position }}
           className="size-full object-cover transition-transform duration-[1200ms] ease-out group-hover/photo:scale-[1.05]"

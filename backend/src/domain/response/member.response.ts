@@ -60,6 +60,9 @@ export class MemberResponse {
 
   @ApiProperty({ example: '2026-12-17T09:00:00.000Z' })
   memberCreatedAt: Date;
+
+  @ApiProperty({ example: false, description: 'STEP 16 — 이메일 인증 여부 (소셜 가입은 공급자가 검증한 이메일이면 true)' })
+  emailVerified: boolean;
 }
 
 export class AvailabilityResponse {

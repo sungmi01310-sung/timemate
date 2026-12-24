@@ -33,6 +33,7 @@ import {
 } from '../../domain/response/community.response.js';
 import { COMMUNITY_IMAGE_MAX_BYTES } from '../../config/community.constants.js';
 import type { AuthMember } from '../../type/auth.type.js';
+import { AttachFileDTO } from '../../domain/dto/upload.dto.js';
 import type { UploadedImageFile } from '../../type/upload.type.js';
 
 /**
@@ -137,19 +138,31 @@ export class PostController {
     return new ApiResponse(true, '게시글이 삭제되었습니다.', await this.postService.remove(id, member.id));
   }
 
-  @ApiOperation({ summary: '게시글 이미지 업로드', description: 'multipart/form-data 의 image 필드. JPG·PNG·WEBP, 최대 5MB. 파일 내용으로 형식을 검사합니다. 반환된 id 를 글 작성 시 imageIds 로 보냅니다.' })
+  @ApiOperation({
+    summary: '게시글·모임·챌린지 이미지 준비',
+    description:
+      'STEP 16: JSON { fileId } — 직접 업로드(purpose=COMMUNITY·GROUP·CHALLENGE) 후 complete 된 파일 연결 (권장). 하위 호환: multipart 의 image 필드. ' +
+      '반환된 id 를 글 작성 시 imageIds(모임·챌린지는 imageId)로 보냅니다.',
+  })
   @ApiCookieAuth('accessToken')
   @ApiBearerAuth()
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({ schema: { type: 'object', required: ['image'], properties: { image: { type: 'string', format: 'binary' } } } })
+  @ApiConsumes('application/json', 'multipart/form-data')
+  @ApiBody({
+    schema: {
+      oneOf: [
+        { type: 'object', required: ['fileId'], properties: { fileId: { type: 'string', format: 'uuid', description: 'STEP 16 직접 업로드 후 complete 된 파일 ID (application/json)' } } },
+        { type: 'object', required: ['image'], properties: { image: { type: 'string', format: 'binary', description: '하위 호환 — multipart/form-data' } } },
+      ],
+    },
+  })
   @ApiWrappedResponse(201, '업로드 완료', PostImageResponse, '이미지가 업로드되었습니다.')
   @ApiErrorResponse(400, '형식 오류', 'JPG, PNG, WEBP 이미지만 업로드할 수 있어요.')
   @ApiErrorResponse(413, '용량 초과', 'File too large')
   @UseGuards(JwtAuthGuard)
   @UseInterceptors(FileInterceptor('image', { limits: { fileSize: COMMUNITY_IMAGE_MAX_BYTES, files: 1 } }))
   @Post('images')
-  async uploadImage(@CurrentMember() member: AuthMember, @UploadedFile() file: UploadedImageFile | undefined) {
-    return new ApiResponse(true, '이미지가 업로드되었습니다.', await this.postService.uploadImage(member.id, file));
+  async uploadImage(@CurrentMember() member: AuthMember, @UploadedFile() file: UploadedImageFile | undefined, @Body() body: AttachFileDTO) {
+    return new ApiResponse(true, '이미지가 업로드되었습니다.', await this.postService.uploadImage(member.id, file, body.fileId));
   }
 
   @ApiOperation({ summary: '첨부 전 이미지 삭제', description: '아직 글에 연결되지 않은 본인 이미지만' })

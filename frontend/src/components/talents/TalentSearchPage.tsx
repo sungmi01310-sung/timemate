@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
+import { BRAND } from "@/lib/brandImages";
 import { useEffect, useRef, useState } from "react";
 import { Search, SearchX, SlidersHorizontal, X } from "lucide-react";
 import { Button, EmptyState, ErrorState, LoadingRegion, Modal, Pagination } from "@/components/common";
@@ -86,8 +88,10 @@ export function TalentSearchPage() {
     <div className="-mt-6 -mb-16 bg-surface pb-16 md:-mt-8 lg:-mt-10">
       {/* ── 상단: 제목 · 검색 · 추천 검색어 (옅은 하늘색 띠) ── */}
       <section aria-labelledby="search-title" className="relative overflow-hidden bg-sky-tint">
-        {/* 오른쪽 위 파스텔 빛 (장식) */}
-        <span aria-hidden className="pointer-events-none absolute -top-40 -right-24 size-[520px] rounded-full bg-pastel opacity-45 blur-3xl" />
+        {/* 오른쪽 사진 (넓은 화면에서만, STEP 18 — AI 예시 이미지, 장식). 검색창과 겹치지 않는 폭, 왼쪽 가장자리는 배경으로 사라진다 */}
+        <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 hidden w-[32%] [mask-image:linear-gradient(to_right,transparent,#000_45%)] xl:block">
+          <Image src={BRAND.aboutLearn.src} alt="" fill placeholder="blur" sizes="32vw" className="object-cover object-[60%_50%]" />
+        </div>
         <div className="page-container relative pt-12 pb-10 md:pt-16 md:pb-12">
           <p className="text-pastel-gradient text-body-md font-bold">재능 찾기</p>
           <h1 id="search-title" className="mt-2 text-[clamp(1.875rem,4.2vw,3rem)] leading-[1.2] font-bold tracking-[-0.035em] text-fg">

@@ -6,7 +6,7 @@ import { ApiError, refreshSession } from "@/lib/api/client";
 import { getSocket, type ChatSocket } from "@/lib/socket";
 import { kstNowIso } from "@/lib/chat/format";
 import { CHAT_PAGE_SIZE, SEND_TIMEOUT_MS, TYPING_EXPIRE_MS } from "@/lib/chat/policy";
-import type { ChatAck, ChatErrorCode, ChatJoinedEvent, ChatMessage, ChatRoomDetail, ChatRoomFilter, ChatRoomSummary, UiMessage } from "@/lib/chat/types";
+import type { ChatAck, ChatAttachment, ChatErrorCode, ChatJoinedEvent, ChatMessage, ChatRoomDetail, ChatRoomFilter, ChatRoomSummary, UiMessage } from "@/lib/chat/types";
 import { refreshWallet } from "./walletStore";
 import { createPaymentEventFilter } from "@/lib/realtime/payment-events";
 import { expireSession, useAuthStore } from "./authStore";
@@ -452,8 +452,11 @@ export async function loadOlder(roomId: number) {
 const newClientId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 
-/** 전송 — 화면에 "전송 중"으로 먼저 보이고, 서버 ack 로 완료/실패를 바꾼다 */
-export function sendMessage(roomId: number, content: string) {
+/**
+ * 전송 — 화면에 "전송 중"으로 먼저 보이고, 서버 ack 로 완료/실패를 바꾼다
+ * 이미지: 파일은 저장소에 먼저 올리고(uploadFile) 여기에는 파일 ID 만 보낸다. Socket.IO 로 파일 내용(Base64·바이너리)을 보내지 않는다.
+ */
+export function sendMessage(roomId: number, content: string, image?: { attachment: ChatAttachment; localPreviewUrl?: string }) {
   const memberId = get().memberId;
   if (memberId === null) return;
   const clientMessageId = newClientId();
@@ -461,16 +464,18 @@ export function sendMessage(roomId: number, content: string) {
     id: null,
     key: clientMessageId,
     roomId,
-    type: "TEXT",
+    type: image ? "IMAGE" : "TEXT",
     senderId: memberId,
     content,
     clientMessageId,
+    attachment: image?.attachment ?? null,
+    localPreviewUrl: image?.localPreviewUrl,
     systemPayload: null,
     createdAt: kstNowIso(),
     sendState: "sending",
   };
   patchRoom(roomId, { items: [...(get().messages[roomId]?.items ?? []), temp] });
-  void deliver(roomId, clientMessageId, content);
+  void deliver(roomId, clientMessageId, content, image?.attachment.id);
 }
 
 /** 실패한 메시지 다시 보내기 — 같은 clientMessageId 를 쓰므로 서버에 두 번 저장되지 않는다 */
@@ -478,7 +483,7 @@ export function retryMessage(roomId: number, clientMessageId: string) {
   const msg = get().messages[roomId]?.items.find((m) => m.key === clientMessageId);
   if (!msg || msg.sendState !== "failed" || msg.retryable === false) return;
   updatePending(roomId, clientMessageId, { sendState: "sending", error: undefined, uncertain: false });
-  void deliver(roomId, clientMessageId, msg.content);
+  void deliver(roomId, clientMessageId, msg.content, msg.attachment?.id);
 }
 
 export function discardMessage(roomId: number, clientMessageId: string) {
@@ -489,10 +494,10 @@ function updatePending(roomId: number, key: string, patch: Partial<UiMessage>) {
   patchRoom(roomId, { items: (get().messages[roomId]?.items ?? []).map((m) => (m.key === key && m.id === null ? { ...m, ...patch } : m)) });
 }
 
-async function deliver(roomId: number, clientMessageId: string, content: string) {
+async function deliver(roomId: number, clientMessageId: string, content: string, attachmentId?: string) {
   const socket = getSocket();
   if (!socket) return;
-  const ack = await emitAck<{ message: ChatMessage; duplicate: boolean }>(socket, (s) => s.timeout(SEND_TIMEOUT_MS).emitWithAck("message:send", { roomId, content, clientMessageId }));
+  const ack = await emitAck<{ message: ChatMessage; duplicate: boolean }>(socket, (s) => s.timeout(SEND_TIMEOUT_MS).emitWithAck("message:send", attachmentId ? { roomId, content, clientMessageId, attachmentId } : { roomId, content, clientMessageId }));
   if (ack.ok) {
     addMessages(roomId, [ack.data.message]); // 같은 clientMessageId 임시 메시지는 mergeMessages 가 교체
     set((s) => ({ myLastRead: { ...s.myLastRead, [roomId]: Math.max(ack.data.message.id, s.myLastRead[roomId] ?? 0) } }));
@@ -512,7 +517,7 @@ function resendUncertain() {
     for (const m of room.items) {
       if (m.id === null && m.sendState === "failed" && m.uncertain && m.clientMessageId) {
         updatePending(Number(roomId), m.key, { sendState: "sending", error: undefined, uncertain: false });
-        void deliver(Number(roomId), m.clientMessageId, m.content);
+        void deliver(Number(roomId), m.clientMessageId, m.content, m.attachment?.id);
       }
     }
   }

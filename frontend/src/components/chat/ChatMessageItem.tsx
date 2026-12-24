@@ -6,6 +6,7 @@ import { Avatar } from "@/components/common";
 import { chatDayLabel, chatTime } from "@/lib/chat/format";
 import type { ChatMemberBrief, UiMessage } from "@/lib/chat/types";
 import { cx } from "@/lib/format";
+import { ChatImage } from "./ChatImage";
 
 /** 날짜 구분선 */
 export function ChatDateDivider({ iso }: { iso: string }) {
@@ -88,6 +89,14 @@ export function ChatMessageBubble({
       <div className={cx("flex max-w-[min(78%,520px)] flex-col gap-1", mine && "items-end")}>
         {!mine && !grouped && sender && <span className="text-caption text-fg-secondary">{sender.nickname}</span>}
         <div className={cx("flex items-end gap-1.5", mine && "flex-row-reverse")}>
+          <span className={cx("flex flex-col gap-1", mine && "items-end")}>
+            {/* 이미지(STEP 16): 파일 ID 만 받고, 보여 줄 때 짧게 유효한 주소를 받는다 */}
+            {message.attachment && (
+              <span className={cx(sending && "opacity-60", failed && "rounded-2xl ring-2 ring-error")}>
+                <ChatImage attachment={message.attachment} localPreviewUrl={message.localPreviewUrl} mine={mine} />
+              </span>
+            )}
+            {(!message.attachment || message.content) && (
           <p
             className={cx(
               "border px-4 py-2.5 leading-relaxed whitespace-pre-wrap wrap-anywhere",
@@ -100,6 +109,8 @@ export function ChatMessageBubble({
           >
             {message.content}
           </p>
+            )}
+          </span>
           <span className="flex shrink-0 flex-col items-end text-[11px] leading-4 text-fg-muted">
             {sending ? (
               <span className="inline-flex items-center gap-0.5" role="status">

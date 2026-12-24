@@ -3,13 +3,13 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ImagePlus, X } from "lucide-react";
-import { Button, Input, Select, Textarea } from "@/components/common";
+import { Button, Input, Select, Textarea, UploadProgress } from "@/components/common";
 import { FormAlert } from "@/components/auth/AuthUI";
-import { checkImageFile } from "@/components/talents/form/talentFormModel";
 import { ApiError } from "@/lib/api/client";
 import { deletePendingImage, uploadPostImage } from "@/lib/api/community";
 import { createGroup, JOIN_POLICY_LABEL, MEETING_LABEL, type GroupInput, type JoinPolicy, type MeetingType } from "@/lib/community/groups";
 import { cx } from "@/lib/format";
+import { useImageUpload } from "@/lib/useImageUpload";
 import { useNow } from "@/lib/useNow";
 import { CATEGORIES, type CategoryId } from "@/types";
 import { toast } from "@/store/toastStore";
@@ -57,27 +57,23 @@ export function GroupForm() {
     joinPolicy: "APPROVAL",
   });
   const [image, setImage] = useState<{ id: number; url: string } | null>(null);
-  const [uploading, setUploading] = useState(false);
+  // 업로드 → 서버 검사 → 첨부 대기 이미지 등록 (진행률·취소·재시도는 useImageUpload)
+  const up = useImageUpload("GROUP", (file, opts) => uploadPostImage(file, "GROUP", opts));
+  const uploading = up.busy;
   const [errors, setErrors] = useState<Errors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const lock = useRef(false);
   const set = (p: Partial<GroupInput>) => setF((s) => ({ ...s, ...p }));
 
+  const accept = (img: { id: number; url: string } | null) => {
+    if (!img) return; // 실패·취소 — 안내는 UploadProgress 가 보여 준다
+    if (image) void deletePendingImage(image.id).catch(() => undefined);
+    setImage(img);
+    up.reset();
+  };
   const pickImage = async (file?: File) => {
-    if (!file) return;
-    const err = checkImageFile(file);
-    if (err) return toast.error(err);
-    setUploading(true);
-    try {
-      const img = await uploadPostImage(file);
-      if (image) void deletePendingImage(image.id).catch(() => undefined);
-      setImage(img);
-    } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : "이미지를 올리지 못했어요.");
-    } finally {
-      setUploading(false);
-    }
+    if (file) accept(await up.start(file));
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -127,11 +123,12 @@ export function GroupForm() {
                 <ImagePlus size={20} aria-hidden />
                 {uploading ? "올리는 중…" : "이미지 추가"}
               </span>
-              <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => void pickImage(e.target.files?.[0])} />
+              <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => (void pickImage(e.target.files?.[0]), (e.target.value = ""))} />
             </label>
           )}
           <p className="text-caption text-fg-muted">없으면 카테고리 기본 이미지가 보여요.</p>
         </div>
+        <UploadProgress state={up.state} onCancel={up.cancel} onRetry={() => void up.retry().then(accept)} className="mt-2 max-w-sm" />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">

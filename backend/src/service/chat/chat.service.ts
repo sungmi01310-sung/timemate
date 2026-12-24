@@ -39,6 +39,7 @@ import type {
 } from '../../domain/response/chat.response.js';
 
 const NOT_FOUND = '채팅방을 찾을 수 없어요.';
+const ATTACHMENT_ID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 /**
  * 채팅 서비스 — REST 컨트롤러와 Socket Gateway 가 함께 쓰는 비즈니스 로직
@@ -69,6 +70,9 @@ export class ChatService {
       clientMessageId: m.senderId === viewerId ? m.clientMessageId : null,
       systemPayload:
         (m.systemPayload as Record<string, unknown> | null) ?? null,
+      attachment: m.attachment
+        ? { id: m.attachment.publicId, width: m.attachment.width, height: m.attachment.height }
+        : null,
       createdAt: toKstIso(m.createdAt),
     };
   }
@@ -269,14 +273,22 @@ export class ChatService {
     roomId: number,
     rawContent: unknown,
     clientMessageId: unknown,
+    rawAttachmentId?: unknown,
   ) {
     if (typeof rawContent !== 'string' || typeof clientMessageId !== 'string') {
       throw new BadRequestException('메시지 형식이 올바르지 않아요.');
     }
     if (!CLIENT_MESSAGE_ID_REGEX.test(clientMessageId))
       throw new BadRequestException('메시지 식별자 형식이 올바르지 않아요.');
+    // STEP 16 — 이미지 첨부: 파일 ID 만 받는다 (이미지 바이너리·Base64 는 소켓으로 받지 않는다)
+    let attachmentId: string | undefined;
+    if (rawAttachmentId !== undefined && rawAttachmentId !== null) {
+      if (typeof rawAttachmentId !== 'string' || !ATTACHMENT_ID_REGEX.test(rawAttachmentId))
+        throw new ChatError('ATTACHMENT_INVALID', '보낼 수 없는 이미지예요. 사진을 다시 선택해 주세요.');
+      attachmentId = rawAttachmentId;
+    }
     const content = rawContent.trim();
-    if (content.length === 0)
+    if (content.length === 0 && !attachmentId)
       throw new BadRequestException('메시지를 입력해 주세요.');
     if (content.length > CHAT_MESSAGE_MAX)
       throw new ChatError(
@@ -294,7 +306,7 @@ export class ChatService {
     );
     if (existing)
       return {
-        message: ChatService.sameRequest(existing, roomId, content),
+        message: ChatService.sameRequest(existing, roomId, content, attachmentId),
         duplicate: true,
         room,
       };
@@ -319,6 +331,7 @@ export class ChatService {
         memberId,
         content,
         clientMessageId,
+        attachmentId,
       );
       return { message, duplicate: false, room };
     } catch (e) {
@@ -334,7 +347,7 @@ export class ChatService {
         );
         if (saved)
           return {
-            message: ChatService.sameRequest(saved, roomId, content),
+            message: ChatService.sameRequest(saved, roomId, content, attachmentId),
             duplicate: true,
             room,
           };
@@ -381,8 +394,13 @@ export class ChatService {
     saved: MessageRow,
     roomId: number,
     content: string,
+    attachmentId?: string,
   ) {
-    if (saved.roomId !== roomId || saved.content !== content) {
+    if (
+      saved.roomId !== roomId ||
+      saved.content !== content ||
+      (saved.attachment?.publicId ?? undefined) !== attachmentId
+    ) {
       throw new ChatError(
         'MESSAGE_CONFLICT',
         '같은 식별자로 다른 메시지가 이미 저장됐어요. 새 메시지로 다시 보내 주세요.',

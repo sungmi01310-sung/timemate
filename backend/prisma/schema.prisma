@@ -75,6 +75,9 @@ model Member {
   region            String?      @db.VarChar(50) /// 활동 지역 (예: 서울 마포구)
   meetingPreference MeetingType? /// 선호 진행 방식
 
+  /// STEP 16 — 이메일 인증 완료 시각 (null = 미인증). 소셜 가입은 공급자가 검증한 이메일일 때만 채운다
+  emailVerifiedAt DateTime?
+
   memberCreatedAt DateTime @default(now())
   memberUpdatedAt DateTime @updatedAt
 
@@ -113,6 +116,9 @@ model Member {
   talentBookmarks    TalentBookmark[]
   notifications      Notification[]     @relation("NotificationRecipient")
   actedNotifications Notification[]     @relation("NotificationActor")
+
+  // STEP 16 — 업로드 파일
+  files FileAsset[]
 
   @@map("tbl_member")
 }
@@ -506,6 +512,7 @@ model TradeDispute {
 enum ChatMessageType {
   TEXT /// 회원이 보낸 메시지
   SYSTEM /// 서버만 만드는 거래 알림 (senderId = null)
+  IMAGE /// STEP 16 — 이미지 첨부 (content 는 선택 설명, 빈 문자열 가능)
 }
 
 model ChatRoom {
@@ -548,10 +555,13 @@ model ChatMessage {
   clientMessageId String?         @db.VarChar(64) /// 클라이언트 재전송 중복 방지 키
   systemEventId   String?         @unique @db.VarChar(64) /// 시스템 메시지 중복 방지 (history:{id})
   systemPayload   Json? /// { bookingId, status, ... } — 화면 표시용
+  /// STEP 16 — IMAGE 메시지의 첨부 파일 (파일 1개는 메시지 1개에만 연결)
+  attachmentId    Int?            @unique
   createdAt       DateTime        @default(now())
 
-  room   ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  sender Member?  @relation(fields: [senderId], references: [id], onDelete: Restrict)
+  room       ChatRoom   @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  sender     Member?    @relation(fields: [senderId], references: [id], onDelete: Restrict)
+  attachment FileAsset? @relation(fields: [attachmentId], references: [id], onDelete: Restrict)
 
   @@unique([senderId, clientMessageId])
   @@index([roomId, id])
@@ -981,4 +991,75 @@ model Notification {
   @@index([recipientId, readAt])
   @@index([actorId])
   @@map("tbl_notification")
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// STEP 16 — 파일 업로드 (S3 / 로컬 드라이버 공통 메타데이터)
+// - 클라이언트는 짧게 유효한 업로드 URL 로 staging/ 경로에 직접 올리고, 서버가 검증·재인코딩한 결과만 최종 경로에 저장한다.
+// - 만료되는 서명 URL 은 저장하지 않는다. objectKey 등 안정적인 식별 정보만 저장한다.
+// ═══════════════════════════════════════════════════════════════════════
+
+enum FilePurpose {
+  PROFILE /// 프로필 (공개)
+  TALENT /// 재능 대표 이미지 (공개)
+  COMMUNITY /// 게시글 첨부 (공개)
+  GROUP /// 모임 대표 이미지 (공개)
+  CHALLENGE /// 챌린지 대표·인증 이미지 (공개)
+  CHAT /// 채팅 첨부 (비공개 — 그 채팅방 참여자만)
+}
+
+enum FileStatus {
+  PENDING /// 업로드 URL 발급됨 (아직 업로드 확인 전)
+  UPLOADED /// 완료 요청을 받아 서버가 검증 중
+  VERIFIED /// 검증·재인코딩 완료 — 사용할 수 있음
+  FAILED /// 검증 실패 또는 만료
+  DELETED /// 삭제됨 (purgedAt 이 null 이면 저장소 객체 정리 대기)
+}
+
+model FileAsset {
+  id           Int         @id @default(autoincrement())
+  /// 외부에 노출하는 ID (UUID) — 자동 증가 id 로 다른 파일을 추측하지 못하게
+  publicId     String      @unique @db.Char(36)
+  ownerId      Int
+  purpose      FilePurpose
+  status       FileStatus  @default(PENDING)
+  /// local | s3
+  driver       String      @db.VarChar(10)
+  bucket       String?     @db.VarChar(63)
+  /// 클라이언트가 올리는 임시 경로 (staging/…)
+  stagingKey   String      @db.VarChar(200)
+  /// 검증 후 서버가 저장한 최종 경로 (profiles/…, chats/… 등)
+  objectKey    String?     @unique @db.VarChar(200)
+  /// 표시용으로 정리한 원본 파일명 (저장 경로에는 쓰지 않음)
+  originalName String?     @db.VarChar(100)
+  declaredType String      @db.VarChar(20)
+  declaredSize Int
+  mimeType     String?     @db.VarChar(20)
+  size         Int?
+  width        Int?
+  height       Int?
+  /// 최종 객체 SHA-256 (hex)
+  checksum     String?     @db.Char(64)
+  /// CHAT 용도: 업로드를 허용한 채팅방 (이 방 참여자만 조회)
+  chatRoomId   Int?
+  /// 사용처 (MEMBER_PROFILE·TALENT·POST_IMAGE·CHAT_MESSAGE) — null 이면 아직 어디에도 쓰이지 않음
+  refType      String?     @db.VarChar(20)
+  refId        Int?
+  failReason   String?     @db.VarChar(40)
+  /// 업로드 URL 만료 시각 — 지나도 PENDING 이면 정리 대상
+  expiresAt    DateTime
+  verifiedAt   DateTime?
+  deletedAt    DateTime?
+  /// 저장소 객체까지 삭제 완료한 시각
+  purgedAt     DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  owner       Member       @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  chatMessage ChatMessage?
+
+  @@index([ownerId, status])
+  @@index([status, expiresAt])
+  @@index([refType, refId])
+  @@map("tbl_file_asset")
 }

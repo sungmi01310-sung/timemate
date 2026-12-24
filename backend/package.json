@@ -28,6 +28,10 @@
     "challenge:seed": "node --env-file=.env dist/script/challenge-seed.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1196.0",
+    "@aws-sdk/client-sesv2": "^3.1196.0",
+    "@aws-sdk/s3-presigned-post": "^3.1196.0",
+    "@aws-sdk/s3-request-presigner": "^3.1196.0",
     "@nestjs/common": "~12.4.2",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "~12.4.2",
@@ -50,6 +54,7 @@
     "redis": "^6.4.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
+    "sharp": "^0.35.6",
     "socket.io": "^4.8.4"
   },
   "devDependencies": {

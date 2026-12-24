@@ -11,6 +11,7 @@ import { useWallet } from "@/store/walletStore";
 import { CoinFlowChart } from "./CoinFlowChart";
 import { LedgerRow } from "./LedgerRow";
 import { WalletHero } from "./WalletHero";
+import { CoinGuide } from "./CoinGuide";
 
 const RANGES: { value: StatisticsRange; label: string }[] = [
   { value: "7d", label: "7일" },
@@ -110,6 +111,8 @@ export function CoinDashboard() {
           </ul>
         )}
       </Card>
+
+      <CoinGuide />
     </div>
   );
 }

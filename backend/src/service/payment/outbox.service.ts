@@ -138,14 +138,15 @@ export class OutboxService implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
-  /** 발행할 행을 가져간다 — 다른 서버가 잡고 있는 행은 건너뛴다 (SKIP LOCKED) */
+  /** 발행할 행을 가져간다 — 다른 서버가 잡고 있는 행은 건너뛴다 (SKIP LOCKED). 메일 대기열 행(aggregateType=mail)은 MailQueue 가 처리 (STEP 16) */
   private async claim() {
     const now = new Date();
     return this.prisma.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<{ id: number }[]>`
         SELECT id FROM tbl_outbox_event
-        WHERE (status = 'PENDING' AND availableAt <= ${now})
-           OR (status = 'PROCESSING' AND claimedUntil < ${now})
+        WHERE aggregateType <> 'mail'
+          AND ((status = 'PENDING' AND availableAt <= ${now})
+           OR (status = 'PROCESSING' AND claimedUntil < ${now}))
         ORDER BY id
         LIMIT ${OUTBOX.batchSize}
         FOR UPDATE SKIP LOCKED`;

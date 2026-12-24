@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarX, CheckCircle2, ImagePlus, MapPin, Monitor, Plus, Trash2, X } from "lucide-react";
-import { Badge, Button, Chip, ConfirmModal, Input, Select, Textarea } from "@/components/common";
+import { Badge, Button, Chip, ConfirmModal, Input, Select, Textarea, UploadProgress } from "@/components/common";
 import { TalentImage } from "@/components/domain";
 import { FormAlert, StepIndicator } from "@/components/auth/AuthUI";
 import { ScheduleTable } from "@/components/talents/ScheduleTable";
 import { ApiError } from "@/lib/api/client";
+import type { UploadState } from "@/lib/useImageUpload";
 import {
   createTalent,
   deactivateTalent,
@@ -139,6 +140,8 @@ export function TalentForm({ initial }: { initial?: TalentDetailResponse }) {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
   const [removeExisting, setRemoveExisting] = useState(false);
+  /** 저장 중 이미지 업로드 진행 (재능 저장 → 이미지 업로드·검사 → 연결) */
+  const [imageUpload, setImageUpload] = useState<UploadState | null>(null);
   const previewUrl = useMemo(() => (imageFile ? URL.createObjectURL(imageFile) : null), [imageFile]);
   useEffect(() => () => void (previewUrl && URL.revokeObjectURL(previewUrl)), [previewUrl]);
   const existingImage = !removeExisting ? initial?.imageUrl : undefined;
@@ -182,10 +185,19 @@ export function TalentForm({ initial }: { initial?: TalentDetailResponse }) {
       let saved = initial ? await updateTalent(initial.id, toInput(form)) : await createTalent(toInput(form));
       let imgErr: string | undefined;
       try {
-        if (imageFile) saved = await uploadTalentImage(saved.id, imageFile);
+        if (imageFile) {
+          const base: UploadState = { status: "preparing", progress: 0, error: null, retryable: false, previewUrl: null, fileName: imageFile.name };
+          setImageUpload(base);
+          saved = await uploadTalentImage(saved.id, imageFile, {
+            onPhase: (status) => setImageUpload((u) => ({ ...(u ?? base), status })),
+            onProgress: (r) => setImageUpload((u) => ({ ...(u ?? base), progress: Math.round(r * 100) })),
+          });
+        }
         else if (editing && removeExisting && initial?.imageUrl) saved = await removeTalentImage(saved.id);
       } catch (e) {
         imgErr = e instanceof ApiError ? e.message : "이미지를 저장하지 못했어요.";
+      } finally {
+        setImageUpload(null);
       }
       setPhase({ kind: "done", talent: saved, imageError: imgErr });
       window.scrollTo({ top: 0 });
@@ -288,6 +300,7 @@ export function TalentForm({ initial }: { initial?: TalentDetailResponse }) {
             {editing ? "수정 저장하기" : "재능 등록하기"}
           </Button>
         </div>
+        {imageUpload && <UploadProgress state={imageUpload} className="mt-3 sm:ml-auto sm:max-w-xs" />}
         <p className="mt-3 text-right text-caption text-fg-muted">필요 코인은 저장할 때 서버가 다시 계산해요.</p>
       </div>
     );

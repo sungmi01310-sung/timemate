@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { ArrowLeft, CalendarDays, CheckCircle2, FileX2, Flag, ImagePlus, ListChecks, Users, X } from "lucide-react";
-import { Avatar, Badge, Button, ConfirmModal, EmptyState, ErrorState, LoadingRegion, RelativeTime, Skeleton, Textarea } from "@/components/common";
+import { Avatar, Badge, Button, ConfirmModal, EmptyState, ErrorState, LoadingRegion, RelativeTime, Skeleton, Textarea, UploadProgress } from "@/components/common";
 import { TalentImage } from "@/components/domain";
-import { checkImageFile } from "@/components/talents/form/talentFormModel";
 import { ApiError } from "@/lib/api/client";
 import { deletePendingImage, uploadPostImage } from "@/lib/api/community";
+import { useImageUpload } from "@/lib/useImageUpload";
 import {
   checkInChallenge,
   getChallenge,
@@ -216,25 +216,21 @@ function Progress({ p }: { p: NonNullable<ChallengeDetail["progress"]> }) {
 function CheckInForm({ challengeId, onDone }: { challengeId: number; onDone: () => void }) {
   const [content, setContent] = useState("");
   const [image, setImage] = useState<{ id: number; url: string } | null>(null);
-  const [uploading, setUploading] = useState(false);
+  // 업로드 → 서버 검사 → 첨부 대기 이미지 등록 (진행률·취소·재시도는 useImageUpload)
+  const up = useImageUpload("CHALLENGE", (file, opts) => uploadPostImage(file, "CHALLENGE", opts));
+  const uploading = up.busy;
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lock = useRef(false);
 
+  const accept = (img: { id: number; url: string } | null) => {
+    if (!img) return; // 실패·취소 — 안내는 UploadProgress 가 보여 준다
+    if (image) void deletePendingImage(image.id).catch(() => undefined);
+    setImage(img);
+    up.reset();
+  };
   const pickImage = async (file?: File) => {
-    if (!file) return;
-    const err = checkImageFile(file);
-    if (err) return toast.error(err);
-    setUploading(true);
-    try {
-      const img = await uploadPostImage(file);
-      if (image) void deletePendingImage(image.id).catch(() => undefined);
-      setImage(img);
-    } catch (e) {
-      toast.error(errMsg(e));
-    } finally {
-      setUploading(false);
-    }
+    if (file) accept(await up.start(file));
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -275,13 +271,14 @@ function CheckInForm({ challengeId, onDone }: { challengeId: number; onDone: () 
           <label className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-md border border-divider px-3 text-body-sm text-fg-muted hover:border-navy has-focus-visible:ring-2 has-focus-visible:ring-navy">
             <ImagePlus size={16} aria-hidden />
             {uploading ? "올리는 중…" : "사진 (선택)"}
-            <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => void pickImage(e.target.files?.[0])} />
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => (void pickImage(e.target.files?.[0]), (e.target.value = ""))} />
           </label>
         )}
         <Button type="submit" className="ml-auto" loading={submitting} disabled={submitting || uploading}>
           인증하기
         </Button>
       </div>
+      <UploadProgress state={up.state} onCancel={up.cancel} onRetry={() => void up.retry().then(accept)} className="mt-2" />
     </form>
   );
 }

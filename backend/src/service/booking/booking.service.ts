@@ -3,7 +3,7 @@ import { BookingStatus, MeetingType, MemberStatus, TalentStatus, type Prisma } f
 import { BookingRepository, type BookingWithDetail, type BookingWithRelations } from '../../repository/booking/booking.repository.js';
 import { OutboxService } from '../payment/outbox.service.js';
 import { TalentRepository } from '../../repository/talent/talent.repository.js';
-import { TalentImageStorage } from '../talent/talent-image.storage.js';
+import { MediaStorage } from '../upload/media-storage.service.js';
 import type { BookingListQuery, CreateBookingDTO } from '../../domain/dto/booking.dto.js';
 import type { BookingDetailResponse, BookingPageResponse, BookingResponse } from '../../domain/response/booking.response.js';
 import { BOOKING_WINDOW_DAYS, coinOf } from '../../config/booking.constants.js';
@@ -40,7 +40,7 @@ export class BookingService {
   constructor(
     private readonly bookingRepository: BookingRepository,
     private readonly talentRepository: TalentRepository,
-    private readonly imageStorage: TalentImageStorage,
+    private readonly imageStorage: MediaStorage,
     private readonly outbox: OutboxService,
   ) {}
 
